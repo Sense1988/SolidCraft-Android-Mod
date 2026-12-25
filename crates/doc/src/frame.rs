@@ -112,6 +112,13 @@ pub enum Profile {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         flange_slope: Option<f64>,
     },
+    /// An aluminium T-slot extrusion by standard size (`EU 30x30x1.8`). The outline, its
+    /// cavities and its centre bore are tabulated ([`crate::frame_aluminum`]): the same 30 mm
+    /// series comes in more than one wall, and each wall is its own size.
+    Aluminum {
+        /// The size's name (`EU 30x30x1.8`), as [`crate::frame_aluminum::find`] takes it.
+        size: String,
+    },
     /// An I or H beam with parallel flanges. The root radius defaults to the web thickness (less
     /// where the flanges or the web leave less room).
     IBeam {
@@ -139,7 +146,7 @@ pub struct ProfileKind {
 
 /// Every built-in profile kind.
 pub fn profile_kinds() -> Vec<ProfileKind> {
-    vec![
+    let mut out = vec![
         ProfileKind {
             kind: "bar",
             label: "Bar",
@@ -183,7 +190,17 @@ pub fn profile_kinds() -> Vec<ProfileKind> {
             optional: &["root_radius"],
             example: Profile::IBeam { height: 100.0, width: 50.0, web: 4.5, flange: 7.0, root_radius: None },
         },
-    ]
+    ];
+    // One kind per aluminium size: its outline is tabulated, so its size is picked by name
+    // (`Alu 30x30x1.8`) and it takes no dimension to type.
+    out.extend(crate::frame_aluminum::SIZES.iter().map(|s| ProfileKind {
+        kind: s.kind,
+        label: s.kind_label,
+        required: &[],
+        optional: &[],
+        example: Profile::Aluminum { size: s.label.to_string() },
+    }));
+    out
 }
 
 /// The label of a profile dimension, as the feature's inputs show it.
@@ -248,6 +265,11 @@ impl ProfileSpec {
     /// The profile, each dimension worked out by `eval` (given the dimension's name, its
     /// expression and its kind, returning millimetres or radians).
     pub fn resolve(&self, mut eval: impl FnMut(&str, &Expr, Kind) -> Result<f64>) -> Result<Profile> {
+        // One aluminium size by its own kind (`aluminum_30x30x1.8`): its outline is
+        // tabulated, so the name is all it needs.
+        if let Some(al) = crate::frame_aluminum::find_kind(&self.kind) {
+            return Ok(Profile::Aluminum { size: al.label.to_string() });
+        }
         let mut o = serde_json::Map::new();
         o.insert("kind".into(), serde_json::Value::String(self.kind.clone()));
         for (name, e) in &self.dims {
@@ -694,6 +716,7 @@ impl Profile {
             Profile::Angle { .. } => "angle",
             Profile::Channel { .. } => "channel",
             Profile::IBeam { .. } => "i_beam",
+            Profile::Aluminum { .. } => "aluminum",
         }
     }
 
@@ -709,6 +732,10 @@ impl Profile {
             Profile::Angle { width, height, thickness, .. } => format!("Angle {}", d(&[width, height, thickness])),
             Profile::Channel { height, width, web, .. } => format!("Channel {}", d(&[height, width, web])),
             Profile::IBeam { height, width, web, .. } => format!("I-Beam {}", d(&[height, width, web])),
+            Profile::Aluminum { ref size } => match crate::frame_aluminum::find(size) {
+                Some(s) => format!("Aluminium {}", s.label),
+                None => format!("Aluminium {size}"),
+            },
         }
     }
 
@@ -755,7 +782,7 @@ impl Profile {
                 let r = root_radius.unwrap_or_else(|| sharp(web.min(room(width - web) / 2.0).min(room(height - 2.0 * flange) / 2.0)));
                 Profile::IBeam { height, width, web, flange, root_radius: Some(r) }
             }
-            Profile::RoundBar { .. } | Profile::RoundTube { .. } => self.clone(),
+            Profile::RoundBar { .. } | Profile::RoundTube { .. } | Profile::Aluminum { .. } => self.clone(),
         }
     }
 
@@ -768,6 +795,10 @@ impl Profile {
             | Profile::Channel { width, height, .. }
             | Profile::IBeam { width, height, .. } => (width, height),
             Profile::RoundBar { diameter } | Profile::RoundTube { diameter, .. } => (diameter, diameter),
+            Profile::Aluminum { ref size } => match crate::frame_aluminum::find(size) {
+                Some(s) => (s.w, s.h),
+                None => (0.0, 0.0),
+            },
         }
     }
 
@@ -781,6 +812,7 @@ impl Profile {
             Profile::Bar { width, height, .. } | Profile::Angle { width, height, .. } => Vec2::new(-width / 2.0, -height / 2.0),
             Profile::RoundBar { .. } | Profile::RoundTube { .. } | Profile::RectTube { .. } | Profile::IBeam { .. } => Vec2::ZERO,
             Profile::Channel { width, .. } => Vec2::new(-width / 2.0, 0.0),
+            Profile::Aluminum { .. } => Vec2::ZERO,
         }
     }
 
@@ -789,6 +821,12 @@ impl Profile {
     pub fn region(&self) -> Result<Region2> {
         let f = self.filled();
         match f {
+            Profile::Aluminum { ref size } => {
+                let s = crate::frame_aluminum::find(size).ok_or_else(|| {
+                    invalid(format!("unknown aluminium size `{size}` (frame.profile.list lists the sizes)"))
+                })?;
+                Ok(crate::frame_aluminum::region(s))
+            }
             Profile::Bar { width, height, corner_radius } => {
                 let (w, h) = (dim("width", width)?, dim("height", height)?);
                 let r = radius("corner_radius", corner_radius.unwrap_or(0.0))?;

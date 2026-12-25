@@ -14,6 +14,8 @@ pub struct HostChrome<'a> {
     pub title: bool,
     /// A tab group's header target paints only its section grip, retaining its label for accessibility.
     pub grip_only: bool,
+    /// The bottom History title: three-quarter button with its grip and label centred.
+    pub compact_title: bool,
     pub rtl: bool,
 }
 
@@ -128,7 +130,10 @@ pub fn panel_host_control_label_opacity(
     };
     let painter = ui.painter().with_clip_rect(ui.clip_rect().intersect(bounds));
     let inset = if chrome.icon_only { t.space_2 } else { t.space_4 };
-    let paint_bounds = bounds.shrink2(egui::vec2(inset.min(bounds.width() / 2.0), inset.min(bounds.height() / 2.0)));
+    let mut paint_bounds = bounds.shrink2(egui::vec2(inset.min(bounds.width() / 2.0), inset.min(bounds.height() / 2.0)));
+    if chrome.compact_title {
+        paint_bounds = egui::Rect::from_center_size(paint_bounds.center(), paint_bounds.size() * 0.75);
+    }
     if let Some(fill) = fill {
         if chrome.title {
             super::panel::panel_header_hover(&painter, paint_bounds);
@@ -146,8 +151,25 @@ pub fn panel_host_control_label_opacity(
         painter.rect_stroke(bounds.shrink(t.space_2), t.radius_sm, t.control_border_stroke(t.form_primary), egui::StrokeKind::Inside);
     }
     let text_inset = if chrome.title { t.space_12 } else { t.space_4 };
-    let mut text = bounds.shrink2(egui::vec2(text_inset.min(bounds.width() / 2.0), 0.0));
-    if chrome.title {
+    let mut text = if chrome.compact_title {
+        paint_bounds.shrink2(egui::vec2(t.space_4.min(paint_bounds.width() / 2.0), 0.0))
+    } else {
+        bounds.shrink2(egui::vec2(text_inset.min(bounds.width() / 2.0), 0.0))
+    };
+    if chrome.title && chrome.compact_title {
+        let title_font = crate::type_face::semibold(t.font_heading);
+        let gap = t.space_8;
+        let size = egui::vec2(t.space_10.min(paint_bounds.width()), (t.space_16 + t.space_2).min(paint_bounds.height()));
+        let label_w = painter.layout_no_wrap(chrome.label.to_owned(), title_font, ink).size().x.min((text.width() - size.x - gap).max(0.0));
+        let total = size.x + gap + label_w;
+        let start = text.center().x - total / 2.0;
+        let grip = egui::Rect::from_center_size(egui::pos2(start + size.x / 2.0, paint_bounds.center().y), size);
+        let mut grip_ui = ui.new_child(egui::UiBuilder::new().max_rect(grip));
+        grip_ui.set_clip_rect(grip.intersect(ui.clip_rect()));
+        super::panel_grip(&mut grip_ui);
+        text.min.x = grip.right() + gap;
+        text.max.x = text.min.x + label_w;
+    } else if chrome.title {
         let size =
             egui::vec2(t.space_10.min(if chrome.grip_only { bounds.width() } else { text.width() }), (t.space_16 + t.space_2).min(bounds.height()));
         let center = if chrome.grip_only {
@@ -260,6 +282,7 @@ pub fn panel_host_disclosure(
             drag: false,
             title: false,
             grip_only: false,
+            compact_title: false,
             rtl: false,
         },
     );

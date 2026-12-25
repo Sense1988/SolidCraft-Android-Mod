@@ -261,19 +261,22 @@ fn quick_measurement_controls_share_one_saved_setting() {
 
 /// The readout stays hidden until the user enables Quick measurement.
 #[test]
-fn quick_measurement_is_off_until_turned_on() {
-    assert!(!crate::prefs::Prefs::default().quick_measure);
+fn quick_measurement_is_on_by_default() {
+    assert!(crate::prefs::Prefs::default().quick_measure);
     let mut h = Harness::new();
     h.app.home.open = false;
     h.app.run("solid.box", json!({"length": 10, "width": 20, "height": 30})).unwrap();
     h.frames(2);
-    assert!(!h.app.preferences.quick_measure);
+    assert!(h.app.preferences.quick_measure);
     h.app.session.selection = vec![edge(&h, Vec3::new(5.0, 0.0, 0.0))];
-    assert!(readout(&mut h).is_empty(), "off by default");
+    assert_eq!(readout(&mut h), vec![row("Length", crate::prefs::show_mm(&h.app, 10.0, 1))], "on by default");
+    h.frames(2);
+    assert!(crate::scenario::rect_of("measure:quick").is_some(), "drawn");
+    h.call("ui.prefs", json!({"quick_measure": false}));
+    assert!(readout(&mut h).is_empty(), "off when the preference is turned off");
     h.frames(2);
     assert!(crate::scenario::rect_of("measure:quick").is_none(), "nothing drawn");
     h.call("ui.prefs", json!({"quick_measure": true}));
-    assert_eq!(readout(&mut h), vec![row("Length", crate::prefs::show_mm(&h.app, 10.0, 1))]);
 }
 
 /// Nothing shows with the preference off, with nothing selected, for something with nothing to

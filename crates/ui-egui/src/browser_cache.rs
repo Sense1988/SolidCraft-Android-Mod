@@ -4,6 +4,59 @@ use solidcraft_engine::doc::{Document, ModelState};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Weak};
 
+/// Sort body rows by their displayed name, comparing digit runs by value so the same dimension
+/// spec stays together and its trailing sequence (`_2#` before `_10#`) orders ascending.
+pub(super) fn sort_bodies(entries: &mut [Entry]) {
+    entries.sort_by(|a, b| natural_name_cmp(&a.label, &b.label).then_with(|| natural_name_cmp(&a.key, &b.key)));
+}
+
+fn natural_name_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let (mut i, mut j) = (0usize, 0usize);
+    while i < a.len() && j < b.len() {
+        if a[i].is_ascii_digit() && b[j].is_ascii_digit() {
+            let (ie, je) = (number_end(a, i), number_end(b, j));
+            let na = std::str::from_utf8(&a[i..ie]).ok().and_then(|s| s.parse::<f64>().ok());
+            let nb = std::str::from_utf8(&b[j..je]).ok().and_then(|s| s.parse::<f64>().ok());
+            if let (Some(na), Some(nb)) = (na, nb) {
+                match na.partial_cmp(&nb).unwrap_or(std::cmp::Ordering::Equal) {
+                    std::cmp::Ordering::Equal => {}
+                    ord => return ord,
+                }
+            } else {
+                match a[i..ie].cmp(&b[j..je]) {
+                    std::cmp::Ordering::Equal => {}
+                    ord => return ord,
+                }
+            }
+            i = ie;
+            j = je;
+            continue;
+        }
+        let (ca, cb) = (a[i].to_ascii_lowercase(), b[j].to_ascii_lowercase());
+        if ca != cb {
+            return ca.cmp(&cb);
+        }
+        i += 1;
+        j += 1;
+    }
+    a.len().cmp(&b.len()).then_with(|| a.cmp(b))
+}
+
+fn number_end(s: &[u8], start: usize) -> usize {
+    let mut i = start;
+    while i < s.len() && s[i].is_ascii_digit() {
+        i += 1;
+    }
+    if i + 1 < s.len() && s[i] == b'.' && s[i + 1].is_ascii_digit() {
+        i += 1;
+        while i < s.len() && s[i].is_ascii_digit() {
+            i += 1;
+        }
+    }
+    i
+}
+
 #[derive(Default)]
 struct Component {
     definition: Option<usize>,
@@ -429,11 +482,29 @@ impl Cache {
         // A folder that holds only groups (a New Group made before anything is in it) is still
         // drawn, or the group can't be seen or filled (#10526).
         let grouped = doc.browser_groups.iter().any(|g| g.component == component && g.folder == folder);
+        // Bodies and sketches of every component are gathered into the design's own folders,
+        // rather than repeated under each component or placement.
+        let aggregate = path.is_none()
+            && component == 0
+            && (folder == "bodies" || folder == "sketches")
+            && !crate::render_workspace::active(app);
+        let combined: Vec<usize>;
         let none = Vec::new();
-        let indices = match indices.get(&component) {
-            Some(indices) => indices,
-            None if grouped => &none,
-            None => return Folder::default(),
+        let indices: &[usize] = if aggregate {
+            let mut all: Vec<usize> = match folder {
+                "bodies" => model.bodies.values().flatten().copied().collect(),
+                _ => model.sketches.values().flatten().copied().collect(),
+            };
+            all.sort_unstable();
+            all.dedup();
+            combined = all;
+            &combined
+        } else {
+            match indices.get(&component) {
+                Some(indices) => indices,
+                None if grouped => &none,
+                None => return Folder::default(),
+            }
         };
         let mut all = Vec::with_capacity(indices.len());
         for i in indices {
@@ -454,6 +525,9 @@ impl Cache {
                 }
                 all.push(entry);
             }
+        }
+        if folder == "bodies" {
+            sort_bodies(&mut all);
         }
         if all.is_empty() && !grouped {
             return Folder::default();

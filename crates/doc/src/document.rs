@@ -7353,6 +7353,13 @@ pub struct Feature {
     /// of the first of them (`frame_source`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile_frame: Option<crate::Mat>,
+    /// A sketch a feature drew for a body face picked as its profile (Extrude, Revolve, Loft or
+    /// Sweep on a face): its curves are the face's projected outline and it is that feature's
+    /// profile, not a sketch the user drew. The Browser, History and pickers leave it out while a
+    /// feature uses it, so the feature reads as made from the face itself; once no feature uses it
+    /// it shows as the sketch it is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub face_profile: bool,
     #[serde(flatten)]
     pub kind: FeatureKind,
 }
@@ -10231,6 +10238,13 @@ impl Document {
     pub fn feature_index(&self, id: u64) -> Option<usize> {
         self.features.iter().position(|f| f.id == id)
     }
+    /// Whether feature `id` is a sketch a feature drew for a body face ([`Feature::face_profile`])
+    /// and a feature still uses: the Browser, History and pickers leave it out, so a face extrude
+    /// reads as made from the face. A face profile no feature uses any more shows as a sketch.
+    pub fn face_profile_sketch(&self, id: u64) -> bool {
+        self.feature(id).is_some_and(|f| f.face_profile && matches!(f.kind, FeatureKind::Sketch { .. }))
+            && self.features.iter().any(|f| f.id != id && f.kind.input_sketches().contains(&id))
+    }
     /// Find a feature by id (number) or name.
     /// How an error names the feature `id` a reference keeps: its name, or the name it had when
     /// it was deleted (#28953), or the bare id when neither is known.
@@ -10489,6 +10503,7 @@ impl Document {
             requested_kept_names: Vec::new(),
             split_names: Vec::new(),
             profile_frame: None,
+            face_profile: false,
             kind,
         };
         self.place_feature(f);

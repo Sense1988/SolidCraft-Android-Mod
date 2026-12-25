@@ -1103,8 +1103,26 @@ pub fn show_with_offers(ui: &mut egui::Ui, data: &AppBar, bar: Rect, content: Re
         Rect::from_min_max(pos2(r.left() + span.left, r.center().y - height / 2.0), pos2(r.left() + span.right, r.center().y + height / 2.0))
     };
     let mut actions = Vec::new();
+    // The brand (mark and name) is the File menu button: its hit area is exactly what it paints,
+    // with a little room past the glyphs so the hover background covers them fully.
+    let brand = rect(geometry.logo, ITEM_HEIGHT);
+    let file = Rect::from_min_max(brand.min, pos2(brand.right() + 6.0, brand.bottom()));
+    let mut file_clicked = false;
+    for name in h.file {
+        solidcraft_ui_registry::publish_handle(name, file.center());
+    }
+    for name in h.file_rect {
+        solidcraft_ui_registry::publish_rect(name, file);
+    }
     if visible("logo") {
         let mut painter = ui.painter().clone();
+        let ready = data.home.enabled;
+        let brand = ui.interact(file, ui.scope_id().with("appbar_file"), if ready { Sense::click() } else { Sense::hover() });
+        brand.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ready, data.file));
+        if brand.hovered() || data.file_open {
+            let lift = if data.file_open { 0.16 } else { 0.08 };
+            painter.rect_filled(file, t.radius_sm, t.app_bar.lerp_to_gamma(t.app_bar_text, lift));
+        }
         if editing_active(ui.ctx()) {
             painter.set_opacity(0.55);
         }
@@ -1112,6 +1130,9 @@ pub fn show_with_offers(ui: &mut egui::Ui, data: &AppBar, bar: Rect, content: Re
         (data.mark)(&painter, pos2(r.left() + geometry.mark, r.center().y));
         if geometry.name_visible {
             paint_brand_name(&painter, pos2(r.left() + geometry.name, r.center().y), data.name);
+        }
+        if brand.backing_on_hover_text(data.file).clicked() && ready {
+            file_clicked = true;
         }
     }
     let leading = geometry.leading.map(|span| rect(span, ITEM_HEIGHT));
@@ -1139,16 +1160,7 @@ pub fn show_with_offers(ui: &mut egui::Ui, data: &AppBar, bar: Rect, content: Re
             actions.push(BarAction::Home);
         }
     }
-    // The File menu's text button.
-    let file = rect(geometry.file, ITEM_HEIGHT);
-    let clicked = visible("file") && text_button(ui, file, (data.file, data.file), data.file_open, idle, "file").1;
-    for name in h.file {
-        solidcraft_ui_registry::publish_handle(name, file.center());
-    }
-    for name in h.file_rect {
-        solidcraft_ui_registry::publish_rect(name, file);
-    }
-    if clicked {
+    if file_clicked {
         actions.push(BarAction::File { rect: file });
     }
     // The file actions, then the app's quick-access buttons.
@@ -1318,7 +1330,6 @@ pub fn show_with_offers(ui: &mut egui::Ui, data: &AppBar, bar: Rect, content: Re
             edit_item(id.into(), br, false);
         }
     }
-    edit_item("file".into(), file, false);
     edit_item("tabs".into(), Rect::from_min_max(pos2(tabs_start, r.top()), pos2(r.left() + geometry.tabs_end, r.bottom())), true);
     if let Some(br) = leading {
         edit_item("documents".into(), br, false);

@@ -336,7 +336,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         let kept_names: Vec<String> = bodies_made(true)
             .into_iter()
             .map(|shown| {
-                let name = solidcraft_doc::copy_name(&shown, |n| used.contains(n));
+                let name = solidcraft_doc::copy_body_name(&shown, |n| used.contains(n));
                 used.insert(name.clone());
                 bodies.insert(shown, name.clone());
                 name
@@ -356,7 +356,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
                 if shown.trim().is_empty() {
                     return String::new();
                 }
-                let name = solidcraft_doc::copy_name(shown, |n| used.contains(n));
+                let name = solidcraft_doc::copy_body_name(shown, |n| used.contains(n));
                 used.insert(name.clone());
                 bodies.insert(shown.clone(), name.clone());
                 name

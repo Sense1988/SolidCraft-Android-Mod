@@ -204,6 +204,38 @@ pub fn copy_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
     (2..100_002u64).map(|i| format!("{name}{gap}({i})")).find(|c| !taken(c)).unwrap_or_else(|| format!("{name}{gap}(2)"))
 }
 
+/// A sequentially numbered body-name family (`木板959x449x12mm_2#`, `欧标3030-1020mm_2#`):
+/// returns the prefix through `_` and the number.
+pub(crate) fn body_family(name: &str) -> Option<(String, u64)> {
+    let name = name.trim();
+    if !(name.starts_with("木板") || name.starts_with("欧标")) {
+        return None;
+    }
+    let rest = name.strip_suffix('#')?;
+    let (prefix, digits) = rest.rsplit_once('_')?;
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some((format!("{prefix}_"), digits.parse::<u64>().ok()?))
+}
+
+/// The name of a copied body: a sequentially numbered family name (`木板959x449x12mm_2#` or
+/// `欧标3030-1020mm_2#`) continues with the next free number in its family (`..._3#`, `..._4#`);
+/// any other name takes [`copy_name`].
+pub fn copy_body_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
+    if let Some((prefix, n)) = body_family(name) {
+        let mut next = n.saturating_add(1);
+        loop {
+            let candidate = format!("{prefix}{next}#");
+            if !taken(&candidate) {
+                return candidate;
+            }
+            next = next.saturating_add(1);
+        }
+    }
+    copy_name(name, taken)
+}
+
 #[cfg(test)]
 mod copy_name_tests {
     use super::copy_name;

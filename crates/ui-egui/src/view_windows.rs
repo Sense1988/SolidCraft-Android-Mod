@@ -863,6 +863,7 @@ pub(crate) fn show_clean(app: &mut SolveApp, ui: &mut Ui) {
         crate::panel_runtime::hide_app_host(app);
     }
     app.shell.cards.clear();
+    app.shell.left_toolbar = None;
     app.shell.workspace_panels.clear();
     app.shell.browser = None;
     app.shell.history = None;
@@ -1603,6 +1604,7 @@ fn window_content(app: &mut SolveApp, ui: &mut Ui, id: WindowId, chrome: Chrome,
         app.shell.ribbon_overlay = None;
     }
     crate::ui_kit::Container::begin_host_windows(ui.ctx());
+    app.shell.left_toolbar = None;
     app.shell.browser = None;
     app.shell.history = None;
     app.shell.workspace_panels.clear();

@@ -96,14 +96,14 @@ impl Model {
         let mut planes: HashMap<u64, Vec<usize>> = HashMap::new();
         let mut features: HashMap<u64, Vec<usize>> = HashMap::new();
         for (i, feature) in session.doc.features.iter().enumerate() {
-            if !matches!(feature.kind, FeatureKind::Sketch { .. }) {
+            if !matches!(feature.kind, FeatureKind::Sketch { .. }) || session.doc.face_profile_sketch(feature.id) {
                 features.entry(feature.component).or_default().push(i);
             }
             if session.doc.marker.is_some_and(|marker| i >= marker) {
                 continue;
             }
             let index = match feature.kind {
-                FeatureKind::Sketch { .. } => &mut sketches,
+                FeatureKind::Sketch { .. } if !session.doc.face_profile_sketch(feature.id) => &mut sketches,
                 _ if feature.kind.is_construction() => &mut planes,
                 _ => continue,
             };

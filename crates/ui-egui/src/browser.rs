@@ -890,6 +890,42 @@ pub fn toggle_group_contents(app: &mut SolveApp, id: ObjectId, scope: &str) {
     let _ = app.run("browser.visibility", json!({ "tree_folders": [format!("{scope}/g{id}")], "contents": true, "visible": show }));
 }
 
+/// Bodies listed in the design's own folder: every body of every component when the browser
+/// gathers them there, otherwise the component's own.
+fn folder_body_indices(app: &SolveApp, component: u64, scope: &str) -> Vec<usize> {
+    if component == 0 && scope == "c0" && !crate::render_workspace::active(app) {
+        match app.tree.model.as_ref().filter(|model| model.matches(&app.session)) {
+            Some(model) => {
+                let mut all: Vec<usize> = model.bodies.values().flatten().copied().collect();
+                all.sort_unstable();
+                all.dedup();
+                all
+            }
+            None => model_body_indices(app, component),
+        }
+    } else {
+        model_body_indices(app, component)
+    }
+}
+
+/// Sketches listed in the design's own folder: every sketch of every component when the browser
+/// gathers them there, otherwise the component's own.
+fn folder_sketch_indices(app: &SolveApp, component: u64, scope: &str) -> Vec<usize> {
+    if component == 0 && scope == "c0" && !crate::render_workspace::active(app) {
+        match app.tree.model.as_ref().filter(|model| model.matches(&app.session)) {
+            Some(model) => {
+                let mut all: Vec<usize> = model.sketches.values().flatten().copied().collect();
+                all.sort_unstable();
+                all.dedup();
+                all
+            }
+            None => model_feature_indices(app, component, true),
+        }
+    } else {
+        model_feature_indices(app, component, true)
+    }
+}
+
 /// Whether a component's Bodies folder, its groups and every body it lists all show. If they do,
 /// Alt-click on the folder's eye and the folder's menu hide them all. If not, they show them all
 /// (#29120).
@@ -911,7 +947,7 @@ pub(crate) fn bodies_folder_shown(app: &SolveApp, component: u64, scope: &str) -
     let state = app.session.model.state();
     let names = (!path.is_empty()).then(|| solidcraft_engine::doc::WorldNames::new(doc, &state));
     let hidden: std::collections::HashSet<&str> = app.session.visibility.hidden_bodies.iter().map(String::as_str).collect();
-    model_body_indices(app, component).into_iter().filter_map(|i| state.bodies.get(i)).filter(|b| !app.session.body_removed_later(&b.name)).all(|b| {
+    folder_body_indices(app, component, scope).into_iter().filter_map(|i| state.bodies.get(i)).filter(|b| !app.session.body_removed_later(&b.name)).all(|b| {
         match &names {
             Some(names) => !hidden.contains(names.name(&b.name, component, &path).as_str()),
             None => !hidden.contains(b.name.as_str()),
@@ -937,7 +973,7 @@ pub(crate) fn sketches_folder_shown(app: &SolveApp, component: u64, scope: &str)
             .iter()
             .filter(|g| g.component == component && g.folder == "sketches")
             .all(|g| !app.session.folder_hidden(&format!("{scope}/g{}", g.id)))
-        && model_feature_indices(app, component, true).into_iter().filter_map(|i| doc.features.get(i)).all(|f| sketch_visible(app, f.id))
+        && folder_sketch_indices(app, component, scope).into_iter().filter_map(|i| doc.features.get(i)).all(|f| sketch_visible(app, f.id))
 }
 
 /// Show every sketch in a Sketches folder, or hide them all when all of them show, as one undo
@@ -2009,11 +2045,11 @@ impl Lit {
         for s in app.session.selection.iter().chain(&dialog_picks) {
             let thing = match s {
                 Sel::Body { name } => Thing::Body(name.clone()),
-                // A picked face, edge or vertex lights the feature it belongs to (see
-                // `browser::features`), not the whole body as if the body were selected; its body
-                // keeps a faint bar. The origin's vertex belongs to no body.
+                // A picked face, edge or vertex lights the body it belongs to in the Browser, so
+                // the selected solid's row is highlighted; the origin's vertex belongs to no body.
                 Sel::Face { body, .. } | Sel::Edge { body, .. } | Sel::Vertex { body, .. } => {
                     if !body.is_empty() {
+                        selected.insert(Thing::Body(body.clone()));
                         holding.insert(Thing::Body(body.clone()));
                     }
                     continue;
@@ -2378,7 +2414,11 @@ fn model_feature_indices(app: &SolveApp, component: u64, sketches: bool) -> Vec<
             .take(app.session.doc.marker.unwrap_or(app.session.doc.features.len()))
             .enumerate()
             .filter_map(|(i, f)| {
-                let kind = if sketches { matches!(f.kind, FeatureKind::Sketch { .. }) } else { f.kind.is_construction() };
+                let kind = if sketches {
+                    matches!(f.kind, FeatureKind::Sketch { .. }) && !app.session.doc.face_profile_sketch(f.id)
+                } else {
+                    f.kind.is_construction()
+                };
                 (f.component == component && kind).then_some(i)
             })
             .collect(),
@@ -3482,6 +3522,11 @@ fn occurrence_rows_inner(
     }
     for (slot, folder) in placement.folders.iter_mut().zip(["bodies", "sketches", "construction"]) {
         if render && folder != "bodies" {
+            continue;
+        }
+        // Bodies and sketches of every component are gathered into the design's own folders,
+        // so a placement does not repeat those folders.
+        if !render && (folder == "bodies" || folder == "sketches") {
             continue;
         }
         let data = slot.get_or_insert_with(|| cache.folder(app, placement.component, Some(path), folder));
@@ -5463,7 +5508,7 @@ struct PlacementDrag {
 fn entries(app: &SolveApp, comp: u64, folder: &str) -> Vec<Entry> {
     let doc = &app.session.doc;
     let state = app.session.model.state();
-    match folder {
+    let mut out: Vec<Entry> = match folder {
         "bodies" => model_body_indices(app, comp)
             .into_iter()
             .filter_map(|i| state.bodies.get(i))
@@ -5472,7 +5517,11 @@ fn entries(app: &SolveApp, comp: u64, folder: &str) -> Vec<Entry> {
             .collect(),
         "sketches" => model_feature_indices(app, comp, true).into_iter().filter_map(|i| doc.features.get(i)).map(|f| Entry::sketch(app, f)).collect(),
         _ => model_feature_indices(app, comp, false).into_iter().filter_map(|i| doc.features.get(i)).map(|f| Entry::plane(app, f)).collect(),
+    };
+    if folder == "bodies" {
+        cache::sort_bodies(&mut out);
     }
+    out
 }
 
 /// A folder's rows in browser order (see `Document::ordered_entries`), then the items in no list

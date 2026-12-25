@@ -614,6 +614,8 @@ pub struct HostGeometryPolicy {
     pub keep_clear: Option<LogicalRect>,
     /// The navigator's own place inside `keep_clear`: only a float let go on it covers it.
     pub navigator: Option<LogicalRect>,
+    /// Bottom element side columns stay clear of, such as the view's navigation bar.
+    pub bottom_clear: Option<LogicalRect>,
 }
 
 impl PartialEq for HostGeometryPolicy {
@@ -634,6 +636,7 @@ impl PartialEq for HostGeometryPolicy {
             && self.scroll == other.scroll
             && self.keep_clear == other.keep_clear
             && self.navigator == other.navigator
+            && self.bottom_clear == other.bottom_clear
             && match (&self.measure, &other.measure) {
                 (None, None) => true,
                 (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b) && a.revision() == b.revision(),
@@ -662,6 +665,7 @@ impl Default for HostGeometryPolicy {
             identity_reservations: HostIdentityReservations::default(),
             keep_clear: None,
             navigator: None,
+            bottom_clear: None,
         }
     }
 }
@@ -1033,6 +1037,7 @@ fn allocation_environment(
         content_revision: policy.content_revision,
         keep_clear: policy.keep_clear,
         navigator: policy.navigator,
+        bottom_clear: policy.bottom_clear,
     };
     env.validate()?;
     if policy.measure.as_ref().is_some_and(|provider| provider.revision() != env.content_revision) {
@@ -1373,7 +1378,13 @@ fn append_section(
         // Shared title/grip, declared custom actions, editable inline content,
         // then shared system actions. The whole sequence mirrors in RTL.
         let available = (header.size.width - edge_margin - extent * control_count as f32).max(0.0);
-        let title_width = metrics.inline_title_width.min(available * 0.4);
+        // History's bottom strip sizes its panel to its content; keep the title slot fixed so
+        // following the content does not feed back into a shrinking title.
+        let title_width = if spec.kind.0 == "solidcraft.history" {
+            metrics.inline_title_width.min(header.size.width)
+        } else {
+            metrics.inline_title_width.min(available * 0.4)
+        };
         let mut leading = if out.direction == Direction::Ltr { header.origin.x } else { right(header) };
         let title_x = if out.direction == Direction::Ltr { leading } else { leading - title_width };
         let title = positive_rect(title_x, header.origin.y, title_width, header.size.height);

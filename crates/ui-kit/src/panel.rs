@@ -1335,6 +1335,7 @@ pub struct Window<'a> {
     page_rows: f32,
     page_padding: egui::Margin,
     page_chrome: bool,
+    resize_height: bool,
     left_slot: bool,
     wrap_actions: bool,
     page_header_in_titlebar: bool,
@@ -1362,6 +1363,7 @@ impl<'a> Window<'a> {
             page_rows: 16.0,
             page_padding: egui::Margin::same(Tokens::get().space_16 as i8),
             page_chrome: false,
+            resize_height: false,
             left_slot: false,
             wrap_actions: false,
             page_header_in_titlebar: false,
@@ -1429,6 +1431,13 @@ impl<'a> Window<'a> {
         if cards.is_finite() && cards > 0.0 {
             self.width = Tokens::get().form_card_width * cards.min(16.0);
         }
+        self
+    }
+
+    /// Let the user drag the window's top and bottom edges to set its height; its width stays
+    /// as laid out and the page body follows the chosen height. Off by default.
+    pub fn resizable_height(mut self) -> Self {
+        self.resize_height = true;
         self
     }
 
@@ -1601,12 +1610,16 @@ impl<'a> Window<'a> {
         // frame folds the same way and the caller passes nothing. Without the shared title bar
         // there is no button to expand with, so the fold waits.
         let id = self.id;
+        let resize_height = self.resize_height;
+        let height_seen = ctx.data(|d| d.get_temp::<bool>(id.with("page_height_resizable_seen")).unwrap_or(false));
         let mut folded = in_titlebar && ctx.data(|d| d.get_temp::<bool>(id.with("folded")).unwrap_or(false));
         let was_folded = folded;
         let fold = if in_titlebar { Some(&mut folded) } else { None };
         let result = if fold.as_deref().copied().unwrap_or(false) {
             // Collapsed to its title bar: the search, the page list, the pages and the footer
-            // stay hidden until the fold expands the window again.
+            // stay hidden until the fold expands the window again. A height-resizable window
+            // folds to the bar (it could not shrink while its height stayed resizable).
+            self.resize_height = false;
             self.actions("", "", None).show(ctx, true, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 header_actions(ui, (icon, Some(Tokens::get().form_primary)), title, fold, closeable, || header_closed.set(true), None, false);
@@ -1634,13 +1647,23 @@ impl<'a> Window<'a> {
                             true,
                         );
                     }
-                    page_list_sized(ui, selected, pages, state, rows, padding, if in_titlebar { None } else { header }, hooks, header.is_some());
+                    let forced_height = if resize_height && height_seen {
+                        let t = Tokens::get();
+                        let overhead = (if in_titlebar { crate::metrics::header_height() } else { 0.0 }) + t.form_footer_height;
+                        Some((ui.max_rect().height() - overhead).max(t.control_height * 3.0))
+                    } else {
+                        None
+                    };
+                    page_list_sized(ui, selected, pages, state, rows, padding, if in_titlebar { None } else { header }, hooks, header.is_some(), forced_height);
                 },
                 left,
             )
         };
         if folded != was_folded {
             ctx.data_mut(|d| d.insert_temp(id.with("folded"), folded));
+        }
+        if resize_height {
+            ctx.data_mut(|d| d.insert_temp(id.with("page_height_resizable_seen"), true));
         }
         (result.0 || header_closed.get(), result.1)
     }
@@ -1675,12 +1698,13 @@ impl<'a> Window<'a> {
             solidcraft_ui_registry::publish_rect("dialog:window", shown.response.rect);
             return shown.inner;
         }
-        let window = super::Container::new(ctx, super::Surface::Window)
+        let t = Tokens::get();
+        let mut window = super::Container::new(ctx, super::Surface::Window)
             .window(self.title)
             .id(self.id)
             .title_bar(false)
             .collapsible(false)
-            .resizable(false)
+            .resizable(egui::Vec2b { x: false, y: self.resize_height })
             .min_width(inner_width)
             .max_width(inner_width)
             .default_width(inner_width)
@@ -1688,6 +1712,9 @@ impl<'a> Window<'a> {
             .frame(frame)
             .fade_in(false)
             .fade_out(false);
+        if self.resize_height {
+            window = window.min_height(t.form_header_height + t.form_footer_height + t.control_height * 4.0);
+        }
         let window = match (self.anchor, self.placed) {
             (Some((align, offset)), _) => window.anchor(align, offset),
             (None, Some((pivot, pos))) => window.pivot(pivot).default_pos(pos),
@@ -1791,7 +1818,7 @@ pub struct PageListHooks<'a, S> {
 
 #[cfg(any(test, feature = "test-support"))]
 pub fn page_list<S>(ui: &mut Ui, selected: &mut usize, pages: &[WindowPage<'_, S>], state: &mut S) {
-    page_list_sized(ui, selected, pages, state, 16.0, egui::Margin::same(Tokens::get().space_16 as i8), None, None, false);
+    page_list_sized(ui, selected, pages, state, 16.0, egui::Margin::same(Tokens::get().space_16 as i8), None, None, false, None);
 }
 
 fn page_list_sized<S>(
@@ -1804,6 +1831,7 @@ fn page_list_sized<S>(
     header: Option<&dyn Fn(&mut Ui, &mut S)>,
     hooks: Option<&PageListHooks<'_, S>>,
     search_scroll: bool,
+    forced_height: Option<f32>,
 ) {
     let on_select = hooks.map(|hooks| hooks.on_select);
     let sidebar_footer = hooks.and_then(|hooks| hooks.sidebar_footer);
@@ -1821,8 +1849,11 @@ fn page_list_sized<S>(
         + t.space_6
         + if sidebar_footer.is_some() { t.space_10 } else { t.space_6 }
         + sidebar_footer.map_or(0.0, |(height, _)| dimension(height));
-    let height = (dimension(ui.ctx().content_rect().height()) - t.form_header_height - t.form_footer_height - t.space_24 * 3.0)
+    let natural_height = (dimension(ui.ctx().content_rect().height()) - t.form_header_height - t.form_footer_height - t.space_24 * 3.0)
         .clamp(0.0, (t.control_height * rows + header_band).max(list_needs));
+    let height = forced_height
+        .unwrap_or(natural_height)
+        .min(dimension(ui.ctx().content_rect().height()));
     let (body, _) = ui.allocate_exact_size(vec2(dimension(ui.available_width()), height), egui::Sense::hover());
     let width = if body.width() + 2.0 * super::NAV_BORDER < WINDOW_PAGES_NARROW_AT {
         WINDOW_PAGES_NARROW_WIDTH

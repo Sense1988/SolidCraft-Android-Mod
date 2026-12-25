@@ -210,6 +210,9 @@ macro_rules! layout_preferences {
             /// Where notices and offers stack: the view's bottom-right corner (the default) or the bottom
             /// centre, as before #7893.
             toast_place: crate::viewport::ToastPlace = Default::default(), PAGE_LAYOUT;
+            /// Where the design workspace's toolbar sits: across the top (horizontal ribbon) or in a
+            /// vertical rail on the left. Left by default.
+            toolbar_position: ToolbarPosition = ToolbarPosition::default(), PAGE_LAYOUT;
             /// While a dialog or a sketch is open, OK and Cancel in the view's top right corner, with the
             /// axis view moved down below them (#6709). Off by default.
             view_confirm_corner: bool = false, PAGE_LAYOUT;

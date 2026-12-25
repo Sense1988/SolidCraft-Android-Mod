@@ -2102,7 +2102,7 @@ impl FramePanelContent for ProductionFrame<'_> {
             Product::History if context.flow == Flow::Wide && tall_height(context.outer.size.height) => {
                 crate::timeline_2d::panel_contents(self.app, ui)
             }
-            Product::History if context.flow == Flow::Wide => crate::timeline::panel_inline(self.app, ui),
+            Product::History if context.flow == Flow::Wide => crate::timeline::panel_inline(self.app, ui, context.outer.size.width),
             Product::History => crate::timeline_left::panel_contents(self.app, ui),
             Product::Timeline2d => crate::timeline_2d::panel_contents(self.app, ui),
             Product::Assistant => crate::agent_chat::shared_content(self.app, ui, context.flow),

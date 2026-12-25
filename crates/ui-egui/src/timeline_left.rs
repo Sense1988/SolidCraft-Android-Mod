@@ -596,10 +596,12 @@ pub(crate) fn nests(app: &SolveApp) -> bool {
 fn drawn_rows(app: &SolveApp, nest: bool) -> HistoryRows {
     let doc = &app.session.doc;
     if !nest {
-        let sketch = |feature: &solidcraft_engine::doc::Feature| matches!(feature.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. });
+        let sketch = |feature: &solidcraft_engine::doc::Feature| {
+            matches!(feature.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. }) && !doc.face_profile_sketch(feature.id)
+        };
         return HistoryRows::in_order(doc.features.iter().map(|feature| (feature.id, sketch(feature))));
     }
-    let features: Vec<HistoryFeature> = doc.features.iter().map(HistoryFeature::of).collect();
+    let features: Vec<HistoryFeature> = doc.features.iter().map(|feature| HistoryFeature::of(feature, doc.face_profile_sketch(feature.id))).collect();
     crate::history_rows::rows(&features, &doc.timeline_groups, doc.marker, true)
 }
 

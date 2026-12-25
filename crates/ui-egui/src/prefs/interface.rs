@@ -338,6 +338,31 @@ pub(super) fn layout(app: &mut SolveApp, ui: &mut egui::Ui) {
                                 }
                             });
                         });
+                        let locked = app.policy.locks("toolbar_position");
+                        ui_kit::row(ui, tr!(app, "prefs.toolbar_position"), |ui| {
+                            crate::policy::row(ui, locked, |ui| {
+                                let positions = [crate::prefs::ToolbarPosition::Top, crate::prefs::ToolbarPosition::Left];
+                                let mut selected = positions
+                                    .iter()
+                                    .position(|p| *p == app.preferences.toolbar_position)
+                                    .unwrap_or(0);
+                                if ui_kit::segmented(
+                                    ui,
+                                    &mut selected,
+                                    &[tr!(app, "prefs.top"), tr!(app, "prefs.left")],
+                                    ui_kit::Segments { intrinsic: true, ..Default::default() },
+                                ) && let Some(position) = positions.get(selected)
+                                {
+                                    app.preferences.toolbar_position = *position;
+                                }
+                            });
+                        });
+                        let row = tr!(app, "prefs.toolbar_position");
+                        for (label, key) in [("prefs.top", "top"), ("prefs.left", "left")] {
+                            if let Some(at) = crate::scenario::handle_at(&format!("dialog:{row}:{}", app.tr_by_id(label))) {
+                                crate::scenario::publish_handle(&format!("prefs:toolbar_position:{key}"), at);
+                            }
+                        }
                         let response = setting::legacy_surface_toolbar(app, ui).backing_on_hover_text(tr!(app, "prefs.legacy_surface_toolbar_hint"));
                         crate::scenario::publish_target("prefs:legacy_surface_toolbar", response.rect);
                         // Galleries of small icons beside the panels' large buttons (#6165).

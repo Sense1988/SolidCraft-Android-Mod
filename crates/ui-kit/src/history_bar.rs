@@ -110,6 +110,8 @@ pub trait Contents {
 pub struct StripOut {
     pub actions: Vec<Action>,
     pub hovered: Option<u64>,
+    /// Width of the strip's drawn content (from its left edge to the last chip).
+    pub content_width: f32,
 }
 
 /// An open chip of the app's own: its first slot is both before its tray and after the chip,
@@ -338,7 +340,7 @@ fn lay_out(ui: &mut egui::Ui, bar: Bar, rect: Rect, contents: &mut dyn Contents)
         }
     });
     actions.extend(edit.map(Action::Edit));
-    StripOut { actions, hovered }
+    StripOut { actions, hovered, content_width: (content_end - origin).max(0.0) }
 }
 
 /// The marker's rect at `x` in the bar `rect`.

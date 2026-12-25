@@ -11,6 +11,8 @@ pub(crate) struct State {
     /// Per-window Render view state; neither preferences nor document data.
     pub render_focus: bool,
     pub cards: Vec<Rect>,
+    /// The design workspace's left ribbon rail, when it is drawn instead of the top ribbon.
+    pub left_toolbar: Option<Rect>,
     /// Pop-out ribbon pixels shield input but never take space from the views or controls.
     pub ribbon_overlay: Option<Rect>,
     /// The pop-out bar, grip and caption controls also shield input independently of layout.
@@ -40,6 +42,10 @@ pub(crate) fn register_panel(app: &mut SolveApp, id: &'static str, rect: Option<
 pub(crate) fn panel_bounds(app: &SolveApp, mut available: Rect) -> Rect {
     for card in &app.shell.cards {
         available.min.y = within(card.bottom(), available.top(), available.bottom());
+    }
+    if let Some(rail) = app.shell.left_toolbar {
+        let gap = Container::for_layout(app.ui.layout, Surface::Chrome).gap();
+        available.min.x = within(rail.right() + gap, available.left(), available.right());
     }
     if crate::render_workspace::active(app) {
         let gap = crate::ui_kit::StageBar::gap(app.ui.layout);
@@ -134,6 +140,7 @@ fn occluding_rects(app: &SolveApp, fitting: bool, input: bool, include_confirm: 
     rects.extend(app.shell.workspace_panels.iter().filter(|(id, _)| !fitting || **id != "render:selection").map(|(_, rect)| *rect));
     rects.extend(crate::drawing_workspace::covered_rects(app));
     rects.extend(app.shell.cards.iter().copied());
+    rects.extend(app.shell.left_toolbar);
     if !fitting {
         rects.extend(app.shell.ribbon_overlay);
         rects.extend(app.shell.top_bar_overlays.into_iter().flatten());
@@ -165,7 +172,14 @@ pub(crate) fn over_panel(app: &SolveApp, p: egui::Pos2) -> bool {
     let panel = regions.unwrap_or_default().iter().chain(app.shell.workspace_panels.values()).any(|r| r.contains(p));
     let fronts = [app.shell.ribbon_overlay, app.viewport.dialog_rect, app.shell.status_bar.filter(|_| crate::status_bar::shown(app))];
     let windows = app.viewport.host_windows.iter().flatten();
-    let in_front = app.shell.cards.iter().chain(fronts.iter().flatten()).chain(app.shell.top_bar_overlays.iter().flatten()).chain(windows);
+    let in_front = app
+        .shell
+        .cards
+        .iter()
+        .chain(app.shell.left_toolbar.iter())
+        .chain(fronts.iter().flatten())
+        .chain(app.shell.top_bar_overlays.iter().flatten())
+        .chain(windows);
     panel && !in_front.into_iter().any(|r| r.contains(p))
 }
 
@@ -184,6 +198,10 @@ pub(crate) fn workspace_content(app: &SolveApp, content: Rect) -> Rect {
         .universal_panel_frame()
         .and_then(|frame| frame.layout.viewport)
         .map_or(content, |rect| crate::panel_runtime::egui_rect(rect).intersect(content));
+    if let Some(rail) = app.shell.left_toolbar {
+        let gap = Container::for_layout(app.ui.layout, Surface::Panel).gap();
+        content.min.x = (rail.right() + gap).clamp(content.left(), content.right());
+    }
     // The drawing's properties panel takes its side of the sheet's room.
     if let Some(settings) = crate::drawing_workspace::settings_rect(app) {
         let gap = Container::for_layout(app.ui.layout, Surface::Panel).gap();
@@ -255,6 +273,9 @@ pub(crate) fn tool_drag_rect(app: &SolveApp, placement: Rect) -> Rect {
     let mut bounds = crate::agent_chat::tool_space(app, app.viewport.rect.unwrap_or(placement));
     for card in app.shell.cards.iter().filter(|r| r.is_finite() && r.is_positive()) {
         bounds.min.y = within(card.bottom() + gap, bounds.top(), bounds.bottom());
+    }
+    if let Some(rail) = app.shell.left_toolbar {
+        bounds.min.x = within(rail.right() + gap, bounds.left(), bounds.right());
     }
     bounds
 }

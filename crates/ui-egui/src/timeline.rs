@@ -1859,15 +1859,20 @@ fn bar(app: &SolveApp, floating: bool) -> history_bar::Bar<'static> {
     }
 }
 
+/// Where the bottom History reports the width its content needs.
+pub(crate) fn inline_width_key() -> egui::Id {
+    egui::Id::unique("sc_history_inline_width")
+}
+
 /// The shared host already supplies the title and declared playback controls.
-pub(crate) fn panel_inline(app: &mut SolveApp, ui: &mut egui::Ui) {
+pub(crate) fn panel_inline(app: &mut SolveApp, ui: &mut egui::Ui, outer_width: f32) {
     crate::browser::sync_reveals(app);
-    timeline_strip(app, ui, true, ui.max_rect().left());
+    timeline_strip(app, ui, true, ui.max_rect().left(), outer_width);
 }
 
 /// Render the horizontal history strip and its interactive feature tiles, handling selection,
 /// edits, drags, and hover updates.
-fn timeline_strip(app: &mut SolveApp, ui: &mut egui::Ui, floating: bool, x: f32) {
+fn timeline_strip(app: &mut SolveApp, ui: &mut egui::Ui, floating: bool, x: f32, outer_width: f32) {
     let t = Tokens::get();
     let accent = crate::workspace::tab_accent(&t, &app.ui.tab);
     let r = ui.max_rect();
@@ -1915,6 +1920,15 @@ fn timeline_strip(app: &mut SolveApp, ui: &mut egui::Ui, floating: bool, x: f32)
         };
         history_bar::strip(ui, &bar, r, strip_rect, ("history_strip", history.within), &mut steps)
     };
+    if floating && outer_width.is_finite() && outer_width > 0.0 {
+        let used_right = strip_rect.left() + out.content_width;
+        // Positive: unused room to trim; negative: content overflowing the current width.
+        let gap = r.right() - used_right;
+        let desired = (outer_width - gap).max(crate::ui_kit::history_width(false));
+        if desired.is_finite() {
+            ui.ctx().data_mut(|d| d.insert_temp(inline_width_key(), desired));
+        }
+    }
     crate::semantic_content::set_timeline_feature_hover(app, out.hovered);
     // The design's position of a slot; at the marker's, on the side of the marker the pointer is
     // on (features not shown may sit between it and the next one shown).

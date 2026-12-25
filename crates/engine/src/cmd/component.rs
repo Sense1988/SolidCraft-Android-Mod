@@ -1237,7 +1237,7 @@ fn copy_bodies(s: &mut Session, p: &Value) -> Result<Value> {
             let state = scratch.model.state();
             let mut names: Vec<String> = Vec::new();
             for original in &bodies {
-                let name = solidcraft_doc::copy_name(original, |n| state.body(n).is_some() || later.contains(n) || names.iter().any(|x| x == n));
+                let name = solidcraft_doc::copy_body_name(original, |n| state.body(n).is_some() || later.contains(n) || names.iter().any(|x| x == n));
                 names.push(name);
             }
             params["body_names"] = json!(names);
@@ -1252,7 +1252,7 @@ fn copy_bodies(s: &mut Session, p: &Value) -> Result<Value> {
         if made.len() == bodies.len() {
             for (copy, original) in made.iter_mut().zip(&bodies) {
                 let state = scratch.model.state();
-                let name = solidcraft_doc::copy_name(original, |n| (n != copy.as_str() && state.body(n).is_some()) || later.contains(n));
+                let name = solidcraft_doc::copy_body_name(original, |n| (n != copy.as_str() && state.body(n).is_some()) || later.contains(n));
                 drop(state);
                 if name != *copy {
                     scratch.execute("body.rename", &json!({"body": copy, "name": name}))?;

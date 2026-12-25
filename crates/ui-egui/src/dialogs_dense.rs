@@ -113,6 +113,7 @@ pub(super) fn command(kind: &Kind) -> Option<&'static str> {
             _ => k.simple_metadata().map(|(command, _)| command),
         },
         Kind::Frame(_) => Some("frame.member"),
+        Kind::FrameInsert(_) => Some("frame.profile.insert"),
         Kind::EndCap(_) => Some("frame.end_cap"),
         Kind::EndPlate(_) => Some("frame.end_plate"),
         Kind::Dogbone(_) => Some("solid.dogbone"),
@@ -1781,6 +1782,38 @@ fn body_name_row(d: &mut Dialog, host: &mut impl ToolBody) -> bool {
     // keeps its size instead of jumping as the row comes and goes (only those send the name, see
     // `apply_body_name`).
     let Some(new_body) = body_name_slot(&d.kind).map(|new_body| new_body || crate::dialogs::keeps_removed(d)) else { return false };
+    // Extrude names a body by a choice: automatic naming (as before), the aluminium T-slot rule,
+    // or a wood board's length x width x thickness.
+    if matches!(d.kind, Kind::Extrude { .. }) {
+        const MODES: [&str; 3] = ["", "aluminum", "wood"];
+        let stored = d.extra.get("body_name_mode").and_then(Value::as_str).unwrap_or("");
+        let existing = d.extra.get("body_name").and_then(Value::as_str).unwrap_or("").trim_start();
+        let initial = if let Some(i) = MODES.iter().position(|m| *m == stored) {
+            i
+        } else if existing.starts_with("欧标") {
+            1
+        } else if existing.starts_with("木板") {
+            2
+        } else {
+            0
+        };
+        let mut selected = initial;
+        let labels =
+            [solidcraft_ui_text::tr_by_id("ui.body_name_hint"), solidcraft_ui_text::tr_by_id("ui.body_name_aluminum"), solidcraft_ui_text::tr_by_id("ui.body_name_wood")];
+        let enter = render(host, [Field::choice("body_name_mode", "ui.body_name", &mut selected, &labels).enabled(new_body)]);
+        if !new_body {
+            return false;
+        }
+        if selected != initial {
+            d.extra.remove("body_name_mode");
+            d.extra.remove("body_name");
+            let mode = MODES.get(selected).copied().unwrap_or("");
+            if !mode.is_empty() {
+                d.extra.insert("body_name_mode".into(), json!(mode));
+            }
+        }
+        return enter;
+    }
     let mut name = d.extra.get("body_name").and_then(Value::as_str).unwrap_or_default().to_string();
     let enter = render(host, [Field::text("body_name", "ui.body_name", &mut name, tr!("ui.body_name_hint")).enabled(new_body)]);
     if !new_body {
@@ -2706,6 +2739,7 @@ fn additional_rows(app: &mut SolveApp, d: &mut Dialog, host: &mut impl ToolBody)
         Kind::RotateMember(k) => enter |= crate::dialogs_rotate_member::rows(app, host, k, &mut d.inputs),
         Kind::FrameTrim(k) => enter |= crate::dialogs_frame::trim_rows(host, k),
         Kind::Gusset(k) => enter |= crate::dialogs_gusset::rows(app, host, k),
+        Kind::FrameInsert(k) => enter |= crate::dialogs_frame_insert::rows(app, host, k),
         Kind::FramePlate(k) => enter |= crate::dialogs_frame_plate::rows(app, host, k),
         Kind::Assembly(k) => enter |= crate::dialogs_assembly::rows(app, host, k, &mut d.inputs, &mut d.active),
         Kind::Measure { result, show, dual_units, spacing, labels, .. } => {

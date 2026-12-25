@@ -394,6 +394,7 @@ pub mod application {
         pub reserved_offers: bool,
         pub mark: f32,
         pub name: f32,
+        pub logo: Span,
         pub leading: Option<Span>,
         pub home: Span,
         pub file: Span,
@@ -425,11 +426,10 @@ pub mod application {
         let pill_count = m.pills.len().min(MAX_ITEMS.saturating_sub(14 + action_count + quick_count));
         let name = clean(m.name);
         let mut slots = Vec::new();
-        if m.leading.is_some() {
-            slots.push(Item::new("leading", Zone::Start, &[ICON_WIDTH], 85));
+        if let Some(w) = m.leading {
+            slots.push(Item::new("leading", Zone::Start, &[clean(w).max(ICON_WIDTH)], 85));
         }
         slots.push(Item::new("home", Zone::Start, &[ICON_WIDTH], 85));
-        slots.push(Item::new("file", Zone::Start, &[clean(m.file).max(ICON_WIDTH)], 255).never_overflow());
         for (i, wide) in m.actions.iter().take(action_count).enumerate() {
             slots.push(Item::new(&format!("action:{i}"), Zone::Start, &[ICON_WIDTH], if *wide { 80 } else { 90 }));
         }
@@ -593,6 +593,7 @@ pub mod application {
             visible: spec.items.iter().zip(&p.placements).filter(|(_, p)| p.is_some()).map(|(i, _)| i.id.clone()).collect(),
             mark: logo.map_or(0.0, |p| p.x + ICON_WIDTH / 2.0),
             name: logo.map_or(0.0, |p| p.x + ICON_WIDTH + GAP),
+            logo: span("logo").unwrap_or_default(),
             leading: span("leading"),
             home: span("home").unwrap_or_default(),
             file: span("file").unwrap_or_default(),

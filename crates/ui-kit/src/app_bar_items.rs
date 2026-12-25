@@ -358,7 +358,7 @@ impl Layout {
     /// placements. Legacy visibility preferences remain an additional draw-time condition.
     pub fn default_for<'a>(quick: impl IntoIterator<Item = &'a str>) -> Self {
         let mut items = Vec::new();
-        for id in ["documents", "home", "separator:1", "file", "save", "undo", "redo"] {
+        for id in ["documents", "home", "save", "undo", "redo"] {
             items.push(Placement { id: id.into(), zone: Zone::Start, shown: true });
         }
         for id in quick.into_iter().take(24) {
@@ -372,7 +372,8 @@ impl Layout {
         }
         items.push(Placement { id: "separator:2".into(), zone: Zone::Start, shown: true });
         for id in ["donate", "discord", "assistant", "search", "settings", "help", "report", "version"] {
-            items.push(Placement { id: id.into(), zone: Zone::End, shown: true });
+            let shown = !matches!(id, "assistant" | "help" | "report");
+            items.push(Placement { id: id.into(), zone: Zone::End, shown });
         }
         Self { items }
     }
@@ -396,6 +397,9 @@ impl Layout {
                 continue;
             }
             let mut p = p.clone();
+            if p.id == "file" {
+                continue;
+            }
             if p.id.starts_with("separator:") || p.id.starts_with("space:") {
                 let kind = if p.id.starts_with("space:") { "space" } else { "separator" };
                 if let Some(item @ (ItemId::Separator(_) | ItemId::Space(_))) = ItemId::parse(&p.id) {
@@ -428,21 +432,8 @@ impl Layout {
             let at = before.or_else(|| after.map(|at| at + 1)).unwrap_or(kept.len());
             kept.insert(at, (*p).clone());
         }
-        if !kept.iter().any(|p| p.id == "file") {
-            let at = kept.iter().position(|p| p.id == "home" && p.zone == Zone::Start).map_or(0, |i| i + 1);
-            kept.insert(at, Placement { id: "file".into(), zone: Zone::Start, shown: true });
-        }
-        for p in &mut kept {
-            if p.id == "file" {
-                p.shown = true;
-            }
-        }
         while kept.len() > MAX_ITEMS {
-            if let Some(at) = kept.iter().rposition(|p| p.id != "file") {
-                kept.remove(at);
-            } else {
-                break;
-            }
+            kept.pop();
         }
         self.items = kept;
     }
@@ -484,6 +475,14 @@ impl Layout {
         if value.get("version").and_then(serde_json::Value::as_u64).unwrap_or(0) < 1 {
             layout.migrate_separators(defaults);
         }
+        // Version 3 hides Assistant, Help and Report in the title bar by default.
+        if value.get("version").and_then(serde_json::Value::as_u64).unwrap_or(0) < 3 {
+            for p in &mut layout.items {
+                if matches!(p.id.as_str(), "assistant" | "help" | "report") {
+                    p.shown = false;
+                }
+            }
+        }
         layout
     }
 
@@ -518,7 +517,7 @@ impl Layout {
     }
 
     pub fn to_value(&self) -> serde_json::Value {
-        serde_json::json!({"version": 2, "items": self.items})
+        serde_json::json!({"version": 3, "items": self.items})
     }
 }
 

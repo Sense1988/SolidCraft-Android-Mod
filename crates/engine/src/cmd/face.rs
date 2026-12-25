@@ -646,6 +646,12 @@ pub(super) fn sketch_of_face(s: &mut Session, point: Vec3, cmd: &str, face_body:
     s.project_construction = construction;
     let r = r?;
     let sid = r.get("sketch").and_then(Value::as_u64).ok_or_else(|| bad(cmd, "could not start a sketch on the face"))?;
+    // A sketch a feature drew for a body face picked as its profile is the feature's own face
+    // profile, not a sketch the user made: the Browser, History and pickers leave it out while
+    // the feature uses it (Document::face_profile_sketch).
+    if let Some(f) = s.doc_mut().feature_mut(sid) {
+        f.face_profile = true;
+    }
     s.refresh();
     let plane = s.model.state().sketch(sid).map(|ss| ss.plane).ok_or_else(|| bad(cmd, "could not start a sketch on the face"))?;
     // The face's edges came in as linked projections: they follow the face when earlier

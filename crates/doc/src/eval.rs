@@ -6356,6 +6356,7 @@ fn same_import_but_text(a: &Feature, b: &Feature) -> bool {
         requested_kept_names: _,
         split_names,
         profile_frame,
+        face_profile,
         plate_face_history,
         closed_surface_models,
         kind,
@@ -6395,6 +6396,7 @@ fn same_import_but_text(a: &Feature, b: &Feature) -> bool {
         && *kept_names == b.kept_names
         && *split_names == b.split_names
         && *profile_frame == b.profile_frame
+        && *face_profile == b.face_profile
         && *plate_face_history == b.plate_face_history
         && *closed_surface_models == b.closed_surface_models
         && file == file_b
@@ -15425,6 +15427,50 @@ pub fn curve_pick_error(e: solidcraft_sketch::CurvePick, ids: &[String], sketch:
     }
 }
 
+/// How far a body reaches along `axis`: the span of its vertices, or its exact box's where it
+/// has no vertex to measure.
+fn body_extent_along(body: &kernel::Body, axis: Vec3) -> Option<f64> {
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for i in 0..body.vertex_count() {
+        if let Some(p) = body.vertex_point(i) {
+            let t = p.x * axis.x + p.y * axis.y + p.z * axis.z;
+            lo = lo.min(t);
+            hi = hi.max(t);
+        }
+    }
+    if hi > lo {
+        return Some(hi - lo);
+    }
+    let bx = body.exact_bounds().ok()?;
+    Some(axis.x.abs() * (bx.max.x - bx.min.x) + axis.y.abs() * (bx.max.y - bx.min.y) + axis.z.abs() * (bx.max.z - bx.min.z))
+}
+
+/// A wood-board extrude body's name from its own dimensions along the sketch axes and normal.
+fn wood_tool_name(
+    state: &ModelState,
+    names: &mut BodyNames,
+    counts: &mut std::collections::HashMap<String, u64>,
+    body: &kernel::Body,
+    axes: (Vec3, Vec3, Vec3),
+) -> Option<String> {
+    let mut dims = [body_extent_along(body, axes.0)?.abs(), body_extent_along(body, axes.1)?.abs(), body_extent_along(body, axes.2)?.abs()];
+    if dims.iter().any(|d| !d.is_finite() || *d <= 0.5) {
+        return None;
+    }
+    dims.sort_by(|a, b| b.total_cmp(a));
+    let [long, wide, thick] = dims.map(|d| d.round() as i64);
+    let prefix = format!("木板{long}x{wide}x{thick}mm_");
+    let existing = state.bodies.iter().filter(|b| b.name.starts_with(&prefix)).count() as u64;
+    let next = counts.entry(prefix.clone()).or_insert(existing + 1);
+    loop {
+        let candidate = format!("{prefix}{next}#");
+        *next += 1;
+        if names.taken.insert(candidate.clone()) {
+            return Some(candidate);
+        }
+    }
+}
+
 pub(crate) fn new_name(state: &mut ModelState, f: &Feature, k: usize) -> String {
     if let Some(n) = f.body_names.get(k)
         && !n.is_empty()
@@ -15492,12 +15538,30 @@ pub(crate) fn pattern_name_slot(stored: usize, sources: usize, copies: usize, s:
 /// was raised) is numbered after the highest stored `source (n)`, so it never takes a number
 /// freed by a rename (#372). Features without stored names keep the first free `source (n)`.
 fn pattern_copy_name(names: &mut BodyNames, f: &Feature, slot: Option<usize>, source: &str) -> String {
+    let base = if source.trim().is_empty() { "Body" } else { source.trim() };
+    // A patterned copy of a sequentially numbered family (`木板..._2#`, `欧标..._2#`) continues
+    // that family's numbering (`_3#`, `_4#`). Old auto names such as `木板..._2# (2)` stored by
+    // earlier versions are renumbered; a custom stored copy name is kept.
+    if let Some((prefix, n)) = crate::names::body_family(base) {
+        if let Some(name) = slot.and_then(|k| f.body_names.get(k)).map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            if crate::disambiguated_body_name_base(name) != Some(base) {
+                return names.unique(name);
+            }
+        }
+        let mut next = n.saturating_add(1);
+        loop {
+            let candidate = format!("{prefix}{next}#");
+            if names.taken.insert(candidate.clone()) {
+                return candidate;
+            }
+            next = next.saturating_add(1);
+        }
+    }
     if let Some(k) = slot
         && let Some(name) = f.body_names.get(k).filter(|name| !name.trim().is_empty())
     {
         return names.unique(name);
     }
-    let base = if source.trim().is_empty() { "Body" } else { source.trim() };
     let prefix = format!("{base} (");
     let highest = f.body_names.iter().filter_map(|n| n.trim().strip_prefix(prefix.as_str())?.strip_suffix(')')?.parse::<u32>().ok()).max();
     match highest {
@@ -15653,7 +15717,11 @@ fn joined_name_places(st: &ModelState, f: &Feature, sources: usize, made: usize)
 
 fn copy_body_name(state: &ModelState, f: &Feature, k: usize, source: &str) -> String {
     let base = f.body_names.get(k).filter(|name| !name.trim().is_empty()).map(String::as_str).unwrap_or(source);
-    unique_body_name(state, base)
+    let base = if base.trim().is_empty() { "Body" } else { base.trim() };
+    if state.body(base).is_none() {
+        return base.to_string();
+    }
+    crate::copy_body_name(base, |name| state.body(name).is_some())
 }
 
 /// Reads what a feature cut from a sheet made from surfaces back onto its sheet, and puts the
@@ -17007,19 +17075,40 @@ fn apply_traced_with(
         // features, and copies whose source body is gone, keep `BodyN`.
         let requested = f.requested_body_names.iter().any(|n| !n.trim().is_empty());
         let mut copy_names = BodyNames::new(state);
+        // An Extrude whose stored names are wood-board names names each board by its own
+        // dimensions; this also corrects names saved by versions that measured all profiles together.
+        let wood_axes = if let FeatureKind::Extrude { sketch, .. } = &f.kind {
+            let wood_name = |n: &str| crate::names::body_family(n).is_some_and(|(prefix, _)| prefix.starts_with("木板"));
+            let primary = f.body_names.first().or_else(|| f.requested_body_names.first()).is_some_and(|n| wood_name(n));
+            let defaultish = f.body_names.iter().all(|n| {
+                let n = n.trim();
+                n.is_empty()
+                    || wood_name(n)
+                    || crate::disambiguated_body_name_base(n).is_some_and(wood_name)
+            });
+            (primary && defaultish).then(|| state.sketch(sketch.0).map(|ss| (ss.plane.x, ss.plane.y, ss.plane.normal()))).flatten()
+        } else {
+            None
+        };
+        let mut wood_counts: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
         for (k, t) in tools.into_iter().enumerate() {
             let slot = name_slots.get(k).copied().unwrap_or(k);
             let seed = seed_names.get(k).map(|n| n.trim()).filter(|n| !n.is_empty() && !crate::is_counted_body_name(n));
             // A copy with a stored name keeps it. Once stored names number copies after the seed,
             // they keep counting on from it: a renamed copy leaves that numbering alone (#30356).
             let seed_numbers = seed.filter(|seed| stored_copy_numbers(f, seed));
-            let name = match (seed_numbers, requested, seed) {
-                (Some(base), _, _) | (None, false, Some(base)) => pattern_copy_name(&mut copy_names, f, Some(slot), base),
-                // A pattern given its own body name, and copies counted by the name counter.
-                _ => {
-                    let name = new_name(state, f, slot);
-                    copy_names.taken.insert(name.clone());
-                    name
+            let wood = wood_axes.and_then(|axes| wood_tool_name(state, &mut copy_names, &mut wood_counts, &t.body, axes));
+            let name = if let Some(name) = wood {
+                name
+            } else {
+                match (seed_numbers, requested, seed) {
+                    (Some(base), _, _) | (None, false, Some(base)) => pattern_copy_name(&mut copy_names, f, Some(slot), base),
+                    // A pattern given its own body name, and copies counted by the name counter.
+                    _ => {
+                        let name = new_name(state, f, slot);
+                        copy_names.taken.insert(name.clone());
+                        name
+                    }
                 }
             };
             // A standalone pipe, sphere or coil, including a patterned or mirrored copy, still

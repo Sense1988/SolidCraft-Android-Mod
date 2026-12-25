@@ -60,7 +60,7 @@ const MULTI_TRIM_CONTRACT: TypedContract<MultiTrimParams> = TypedContract::new()
 /// The profile parameter, as every frame command documents it.
 macro_rules! profile_doc {
     () => {
-        "profile: {kind: bar|round_bar|rect_tube|round_tube|angle|channel|i_beam, …its dimensions: each a number in the design's units or a length expression over its parameters (\"tube_wall\", \"2 in\"); a channel's flange_slope is an angle (a number of degrees)} (frame.profile.list gives each kind's dimensions and an example; dimensions left out take defaults from the profile's size) | {size: a standard steel size by name, such as \"RSC 203x89\", \"PFC 200x90x30\", \"RSA 50x50x5\", \"SHS 100x100x5\", \"RHS 200x100x6.3\" or \"CHS 42.4x3.2\" (frame.profile.list lists them), alone: it brings its dimensions}"
+        "profile: {kind: bar|round_bar|rect_tube|round_tube|angle|channel|i_beam, …its dimensions: each a number in the design’s units or a length expression over its parameters (\"tube_wall\", \"2 in\"); a channel’s flange_slope is an angle (a number of degrees)} (frame.profile.list gives each kind’s dimensions and an example; dimensions left out take defaults from the profile’s size) | {kind: one aluminium size, such as aluminum_30x30x1.8 (frame.profile.list names them all), alone: it brings that size’s whole T-slot outline and takes no dimension} | {size: a standard steel size by name, such as \"RSC 203x89\", \"PFC 200x90x30\", \"RSA 50x50x5\", \"SHS 100x100x5\", \"RHS 200x100x6.3\" or \"CHS 42.4x3.2\", or an aluminium one such as \"EU 30x30x1.8\" (frame.profile.list lists them), alone: it brings its dimensions}"
     };
 }
 
@@ -122,6 +122,10 @@ pub static COMMANDS: &[CommandSpec] = &[
         "; density?: kg/m³ (adds mass_per_m, kg/m). Returns profile (every default filled in), area (mm²), centroid [x,y] (mm, from the bounding box centre), ixx, iyy, ixy (mm⁴ about the centroid), width, height"
     )),
     CommandSpec::new("frame.profile.insert", "Insert Profile", crate::checked!("frame.profile.insert", insert))
+        // A sketch command: it draws the section into the sketch being edited, so it belongs on the
+        // sketch ribbon's Create panel next to Line and the other drawing tools.
+        .in_sketch_part()
+        .at("SKETCH", "CREATE")
         .icon("import")
         .enabled(in_sketch)
         .contract(&INSERT_CONTRACT)

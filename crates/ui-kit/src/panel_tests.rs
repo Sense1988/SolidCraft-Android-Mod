@@ -205,6 +205,7 @@ fn universal_kit_chrome_uses_one_container_and_preserves_parent_clipping_and_foc
                         drag: true,
                         title: true,
                         grip_only: false,
+                        compact_title: false,
                         rtl: false,
                     },
                 );
@@ -369,6 +370,7 @@ fn universal_header_reuses_title_font_and_six_dot_grip_without_idle_control_tile
                         drag: true,
                         title: is_title,
                         grip_only: false,
+                        compact_title: false,
                         rtl,
                     },
                 );
@@ -393,6 +395,7 @@ fn universal_header_reuses_title_font_and_six_dot_grip_without_idle_control_tile
                     drag: true,
                     title: true,
                     grip_only: true,
+                    compact_title: false,
                     rtl,
                 },
             );
@@ -457,7 +460,7 @@ fn universal_drag_source_changes_only_label_ink_and_keeps_existing_fonts() {
                     ui,
                     egui::Id::unique(label),
                     rect,
-                    HostChrome { label, icon: None, icon_only: false, attention, selected, enabled, drag: true, title, grip_only: false, rtl: false },
+                    HostChrome { label, icon: None, icon_only: false, attention, selected, enabled, drag: true, title, grip_only: false, compact_title: false, rtl: false },
                     opacity,
                 );
                 assert_eq!(response.rect, rect);

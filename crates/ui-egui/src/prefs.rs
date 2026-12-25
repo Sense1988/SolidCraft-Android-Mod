@@ -970,6 +970,18 @@ pub enum NavigatorTexture {
 
 /// How the History at the left lists sketches (Preferences: "Sketches", #6489). The timeline
 /// along the bottom always keeps the creation order.
+/// Where the design workspace's toolbar (its tab column and command panels) sits: across the top
+/// of the window, or in a vertical rail on the left.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolbarPosition {
+    /// Across the top, the horizontal ribbon.
+    Top,
+    /// A vertical rail on the left, with the tab column first and the search box at the bottom.
+    #[default]
+    Left,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HistorySketches {

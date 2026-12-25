@@ -117,7 +117,7 @@ impl JsonSchema for ProfileParam {
     }
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "A built-in profile: {\"kind\": bar | round_bar | rect_tube | round_tube | angle | channel | i_beam, …its dimensions}. Each dimension is a number in the design's units or a length expression over its parameters (\"tube_wall\", \"2 in\"); a channel's `flange_slope` is an angle, a number of degrees or an angle expression. `frame.profile.list` gives each kind's dimensions and an example. A dimension that is left out and isn't required takes a default worked out from the profile's size. Or a standard steel size by name, {\"size\": \"RSC 203x89\"}, alone: it brings its own dimensions (`frame.profile.list` lists the sizes).",
+            "description": "A built-in profile: {\"kind\": bar | round_bar | rect_tube | round_tube | angle | channel | i_beam, …its dimensions}. Each dimension is a number in the design’s units or a length expression over its parameters (\"tube_wall\", \"2 in\"); a channel’s `flange_slope` is an angle, a number of degrees or an angle expression. `frame.profile.list` gives each kind’s dimensions and an example. A dimension that is left out and isn’t required takes a default worked out from the profile’s size. Or one aluminium size by its own kind, {\"kind\": \"aluminum_30x30x1.8\"}, alone: it brings that T-slot size’s whole outline and takes no dimension (`frame.profile.list` names them all). Or a standard steel size by name, {\"size\": \"RSC 203x89\"}, alone: it brings its own dimensions (`frame.profile.list` lists the sizes).",
             "anyOf": profile_kinds_schema(&dimension_schema()).into_iter().chain([size_schema()]).collect::<Vec<_>>()
         })
     }
@@ -137,6 +137,13 @@ impl JsonSchema for ProfileOut {
         json_schema!({
             "description": "A built-in profile: {\"kind\", …its dimensions}, each in mm but a channel's `flange_slope`, in degrees.",
             "anyOf": profile_kinds_schema(&json!({"type": "number"}))
+                .into_iter()
+                // An aluminium profile reads back as its own kind plus the size it is.
+                .filter(|s| {
+                    !s["properties"]["kind"]["enum"][0].as_str().unwrap_or("").starts_with("aluminum_")
+                })
+                .chain([json!({"type": "object", "properties": {"kind": {"enum": ["aluminum"]}, "size": {"type": "string"}}, "required": ["kind", "size"], "additionalProperties": false})])
+                .collect::<Vec<_>>()
         })
     }
 }

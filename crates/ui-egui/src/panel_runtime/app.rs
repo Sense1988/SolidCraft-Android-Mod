@@ -1832,10 +1832,27 @@ impl crate::SolveApp {
             None
         };
         let cards = if !self.embedded {
-            let cards = crate::toolbar::shell_cards(self, placement);
-            placement.min.y = cards.bottom.min(placement.bottom()).max(placement.top());
-            vec![cards.workspace, cards.ribbon]
+            if crate::toolbar::left_ribbon_active(self) {
+                let rail = crate::toolbar::left_rail_rect(
+                    self.ui.layout,
+                    render_domain,
+                    status_bar,
+                    crate::toolbar::tabs_only(self),
+                );
+                self.shell.left_toolbar = Some(rail);
+                // The panel gap below adds the same separation as every other shell card, and
+                // panels start level with the rail's top (never snapping up to the title bar).
+                placement.min.x = rail.right().min(placement.right()).max(placement.left());
+                placement.min.y = rail.top().clamp(placement.top(), placement.bottom());
+                Vec::new()
+            } else {
+                self.shell.left_toolbar = None;
+                let cards = crate::toolbar::shell_cards(self, placement);
+                placement.min.y = cards.bottom.min(placement.bottom()).max(placement.top());
+                vec![cards.workspace, cards.ribbon]
+            }
         } else {
+            self.shell.left_toolbar = None;
             Vec::new()
         };
         let gap = crate::ui_kit::Container::new(ui.ctx(), crate::ui_kit::Surface::Panel).gap();
@@ -1848,6 +1865,7 @@ impl crate::SolveApp {
         let chrome: Vec<_> = cards
             .iter()
             .copied()
+            .chain(self.shell.left_toolbar)
             .chain(status_bar)
             .chain(self.shell.workspace_panels.values().copied())
             .map(|bounds| bounds.intersect(render_domain))
@@ -1858,6 +1876,20 @@ impl crate::SolveApp {
         let direction = crate::i18n::panel_direction(&self.preferences.language);
         let shortcuts = crate::keymap::panel_shortcuts(self);
         let axis_home = crate::viewport::axis_home(self, ui.ctx(), render_domain, &chrome);
+        // Side columns end above the view's navigation bar, keeping the same shell gap as
+        // between the rail and the panels. The band spans the whole width so a column stops
+        // there even when the bar itself has been pushed sideways.
+        let nav_clear = if self.ui.show_navigation_bar
+            && crate::navigation_bar_view::canvas_caps(self).orbit
+            && self.preferences.navigation_bar.edge == crate::ui_kit::NavigationEdge::Bottom
+        {
+            let height = crate::ui_kit::NavigationMetrics::for_size(self.preferences.navigation_bar.size).height();
+            let top = render_domain.bottom() - crate::ui_kit::NAV_BOTTOM - height;
+            let band = egui::Rect::from_min_size(egui::pos2(render_domain.left(), top), egui::vec2(render_domain.width(), height));
+            band.is_positive().then(|| logical_rect(band))
+        } else {
+            None
+        };
         if visible {
             self.shell.cards = cards;
             self.shell.status_bar = status_bar;
@@ -1881,6 +1913,22 @@ impl crate::SolveApp {
                         host.note_egui_context(ui.ctx(), force_opaque);
                         host.set_gap(gap)?;
                         host.set_keep_clear(axis_home.map(|home| home.0), axis_home.map(|home| home.1));
+                        host.set_bottom_clear(nav_clear);
+                    }
+                    if let Some(width) = ui.ctx().data_mut(|d| d.remove_temp::<f32>(crate::timeline::inline_width_key())) {
+                        let info = InstanceId::new("history")
+                            .ok()
+                            .and_then(|id| integration.runtime().layout().layout().containing(&id).ok().map(|s| (s.id.clone(), s.location.zone(), s.size)));
+                        if let Some((section, zone, current)) = info
+                            && zone == Zone::Bottom
+                            && (width - current.width).abs() > 0.5
+                        {
+                            let size = Size { width, height: current.height };
+                            let _ = integration.dispatch(
+                                &self.session,
+                                LayoutAction::Apply { expected_revision: None, mutations: vec![Mutation::SetSize { section, size }] },
+                            );
+                        }
                     }
                     integration.prepare_host_in_domain(&self.session, logical_rect(render_domain), logical_rect(placement), &chrome)
                 })();

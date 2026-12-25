@@ -83,6 +83,7 @@ pub fn paint(
                                 drag: false,
                                 title: false,
                                 grip_only: false,
+                                compact_title: false,
                                 rtl: environment.direction == Direction::Rtl,
                             },
                         );

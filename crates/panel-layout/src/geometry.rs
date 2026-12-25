@@ -276,6 +276,9 @@ pub struct AllocationEnvironment {
     /// let go on it deliberately and keeps its place; any other float overlapping
     /// `keep_clear` (left there by a window resize) moves below it.
     pub navigator: Option<LogicalRect>,
+    /// Bottom element side columns stay clear of, such as the view's navigation bar: a
+    /// column that crosses its x range ends at least `gap` above it.
+    pub bottom_clear: Option<LogicalRect>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -309,7 +312,7 @@ impl AllocationEnvironment {
         if self.header_height <= 0.0 {
             return Err(error(Rule::Bounds, "header height must be positive"));
         }
-        for bounds in self.keep_clear.iter().chain(&self.navigator) {
+        for bounds in self.keep_clear.iter().chain(&self.navigator).chain(&self.bottom_clear) {
             bounds.validate()?;
         }
         if self.available.len() > MAX_INSTANCES || self.content.len() > MAX_INSTANCES {
@@ -712,7 +715,12 @@ pub fn allocate_layout(layout: &Layout, registry: &PanelRegistry, env: &Allocati
             .map_or(0.0, |keep| (keep.origin.y + keep.size.height + env.gap - env.capacity.origin.y).max(0.0));
         // In a short window the panel needs the height more than the navigator its place.
         let inset = if side_available - inset >= minimum.max(side_available * 2.0 / 3.0) { inset } else { 0.0 };
-        let sizes = distribute(&limits, (side_available - inset - gaps).max(0.0));
+        let bottom_room = env
+            .bottom_clear
+            .filter(|keep| *x < keep.origin.x + keep.size.width && *x + column.width > keep.origin.x)
+            .map_or(f32::INFINITY, |keep| (keep.origin.y - env.gap - env.capacity.origin.y).max(0.0));
+        let room = if bottom_room >= minimum { side_available.min(bottom_room) } else { side_available };
+        let sizes = distribute(&limits, (room - inset - gaps).max(0.0));
         side_height = side_height.max(inset + (sizes.iter().map(|size| f64::from(*size)).sum::<f64>() + f64::from(gaps)) as f32);
         heights.push(sizes);
         insets.push(inset);
@@ -837,6 +845,7 @@ pub fn resolve_geometry(service: &LayoutService, capacity: LogicalRect, directio
         content_revision: service.inspect().revision,
         keep_clear: None,
         navigator: None,
+        bottom_clear: None,
     };
     for request in allocation_measure_requests(service.layout(), service.registry(), &env)? {
         let section = service.layout().containing(&request.instance)?;

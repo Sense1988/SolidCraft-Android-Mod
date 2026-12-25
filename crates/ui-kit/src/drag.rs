@@ -16,6 +16,12 @@ pub fn insertion_marker_with_ink(painter: &egui::Painter, x: f32, top: f32, bott
     painter.rect_filled(rect, 1, ink);
     rect
 }
+/// A horizontal insertion marker in the vertical toolbar: a 2 px line across `left..right` at `y`.
+pub fn insertion_marker_horizontal(painter: &egui::Painter, y: f32, left: f32, right: f32) -> egui::Rect {
+    let rect = egui::Rect::from_min_max(egui::pos2(left, y - 1.0), egui::pos2(right, y + 1.0));
+    painter.rect_filled(rect, 1, Tokens::get().accent);
+    rect
+}
 
 /// Points a second a list scrolls under a drag held at its very edge.
 const HELD_DRAG_SCROLL_SPEED: f32 = 600.0;

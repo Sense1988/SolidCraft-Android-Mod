@@ -303,7 +303,8 @@ pub fn show<S: Host>(ctx: &egui::Context, host: &mut S, pages: &[Page<S>], optio
         })
         .fields()
         .actions(labels.ok, labels.cancel, Some(labels.apply))
-        .apply_enabled(pending && host.window_ref().restore_error.is_none());
+        .apply_enabled(pending && host.window_ref().restore_error.is_none())
+        .resizable_height();
     let window = if host.keys_captured() { window.keep_open_on_escape() } else { window };
     let body = |ui: &mut Ui, host: &mut S| page_body(ui, host, pages, options);
     let list: Vec<crate::WindowPage<'_, S>> = pages

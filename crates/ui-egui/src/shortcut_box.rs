@@ -418,7 +418,10 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     // Open centred over the view (#18309): the field sits at full width in the view's middle,
     // a third of the way down so the results have room under it; the ribbon slot stays empty.
     let view = app.viewport.rect.filter(|r| r.is_finite() && r.is_positive()).unwrap_or(screen);
-    let centred = app.preferences.command_search_centred && (open || progress > 0.0);
+    // A search field docked at the bottom of the left rail opens its sheet over the view like the
+    // centred preference, where the results have room below the field.
+    let bottom_anchor = ribbon.is_some_and(|r| r.center().y > screen.center().y);
+    let centred = (app.preferences.command_search_centred || bottom_anchor) && (open || progress > 0.0);
     let room = if centred { view.width() } else { screen.width() };
     let width = ui_kit::CommandSearch::width().min((room - t.space_8).max(t.space_24));
     let centre =

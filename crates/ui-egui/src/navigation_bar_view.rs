@@ -46,7 +46,7 @@ pub(crate) fn measured(app: &SolveApp, ctx: &egui::Context, content: Rect) -> Ba
         region.place_footprint(
             solidcraft_engine::panels::Size { width: bar.rect.width(), height: bar.rect.height() },
             solidcraft_engine::panels::Point { x: preferred.x, y: preferred.y },
-            t.space_4,
+            ui_kit::SHELL_GAP,
         )
     };
     let mut location = place(&bar);
@@ -57,8 +57,8 @@ pub(crate) fn measured(app: &SolveApp, ctx: &egui::Context, content: Rect) -> Ba
         let width = region
             .free
             .iter()
-            .filter(|bounds| bounds.size.height >= bar.rect.height() + 2.0 * t.space_4)
-            .map(|bounds| (bounds.size.width - 2.0 * t.space_4).max(0.0))
+            .filter(|bounds| bounds.size.height >= bar.rect.height() + 2.0 * ui_kit::SHELL_GAP)
+            .map(|bounds| (bounds.size.width - 2.0 * ui_kit::SHELL_GAP).max(0.0))
             .max_by(f32::total_cmp)
             .unwrap_or(0.0);
         bar = measure(Rect::from_min_size(content.min, vec2(width, content.height())), &prefs, shown, label_width);

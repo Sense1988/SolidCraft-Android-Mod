@@ -36,6 +36,25 @@ fn check(s: &mut Session, want: f64, hole: bool, height: f64) {
     }
 }
 #[test]
+fn a_face_extrude_marks_its_generated_profile_and_survives_a_reopen() {
+    let mut s = Session::default();
+    run(&mut s, "solid.box", json!({"length":40,"width":30,"height":20,"name":"Base"}));
+    let pad = run(&mut s, "solid.extrude", json!({"face":[5,5,20],"distance":10,"operation":"new","name":"Pad"}))["feature"].as_u64().unwrap();
+    let FeatureKind::Extrude { sketch, .. } = s.doc.feature(pad).unwrap().kind else { panic!("an extrude") };
+    let profile = sketch.0;
+    assert!(s.doc.feature(profile).unwrap().face_profile, "the sketch came from a picked face, not the user");
+    assert!(s.doc.face_profile_sketch(profile));
+    run(&mut s, "sketch.create", json!({"plane":"XY"}));
+    let drawn = s.doc.features.last().unwrap().id;
+    assert!(!s.doc.feature(drawn).unwrap().face_profile);
+    assert!(!s.doc.face_profile_sketch(drawn), "a sketch the user drew stays a sketch");
+    let reopened = Session::new(Document::from_json(&s.doc.to_json()).unwrap());
+    assert!(reopened.doc.feature(profile).unwrap().face_profile, "the mark is saved with the document");
+    assert!(reopened.doc.face_profile_sketch(profile));
+    assert!(!reopened.doc.face_profile_sketch(drawn));
+}
+
+#[test]
 fn extrude_refuses_a_malformed_face_instead_of_using_the_last_sketch() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length":40,"width":30,"height":20,"name":"Base"}));

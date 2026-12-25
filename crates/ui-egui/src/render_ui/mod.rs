@@ -9,6 +9,7 @@ use solidcraft_theme::Tokens;
 
 pub(crate) fn reset_shell(app: &mut SolveApp) {
     app.shell.workspace_panels.retain(|id, _| !id.starts_with("render:"));
+    app.shell.left_toolbar = None;
     app.shell.browser = None;
 }
 

@@ -45,7 +45,11 @@ fn list_gives_every_kind_with_a_working_example() {
     let out = run(&mut s, "frame.profile.list", json!({}));
     let kinds = out["kinds"].as_array().unwrap();
     let ids: Vec<&str> = kinds.iter().filter_map(|k| k["kind"].as_str()).collect();
-    assert_eq!(ids, ["bar", "round_bar", "rect_tube", "round_tube", "angle", "channel", "i_beam"]);
+    // One kind per aluminium size, so a dialog can pick the size itself (`Alu 30x30x1.8`).
+    assert_eq!(ids[..7].to_vec(), vec!["bar", "round_bar", "rect_tube", "round_tube", "angle", "channel", "i_beam"]);
+    assert_eq!(ids.len(), 7 + solidcraft_doc::frame_aluminum::SIZES.len());
+    assert!(ids[7..].iter().all(|id| id.starts_with("aluminum_")));
+    assert!(ids.contains(&"aluminum_30x30x1.8"));
     for k in kinds {
         let r = run(&mut s, "frame.profile.properties", json!({"profile": k["example"]}));
         assert!(f(&r["area"]) > 0.0, "{}", k["kind"]);
@@ -13426,6 +13430,30 @@ fn end_plate_mating_hostile_params_never_panic() {
         }
         assert_eq!(s.doc.to_json(), before, "{p} changed the design");
     }
+}
+
+
+/// A Join extrude that lengthens an aluminium T-slot body names it after the length it now has:
+/// `欧标3030-214mm_1#` grown by 200 reads `欧标3030-414mm_1#`.
+#[test]
+fn an_aluminium_body_grown_by_a_join_is_named_after_its_new_length() {
+    let mut s = Session::default();
+    let sk = run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Sketch1"}))["sketch"].as_u64().unwrap();
+    run(&mut s, "frame.profile.insert", json!({"profile": {"kind": "aluminum_30x30x1.8"}}));
+    run(&mut s, "sketch.finish", json!({}));
+    run(&mut s, "solid.extrude", json!({"sketch": sk, "distance": 214}));
+    let names = |s: &Session| -> Vec<String> { s.model.state().bodies.iter().map(|b| b.name.clone()).collect() };
+    assert_eq!(names(&s), vec!["欧标3030-214mm_1#".to_string()]);
+
+    // A sketch on the section face, extruded 200 more into the same body.
+    let top = run(&mut s, "sketch.create", json!({"plane": {"face": [6, 6, 214]}, "name": "Sketch2"}))["sketch"].as_u64().unwrap();
+    let plane = s.model.state().sketch(top).unwrap().plane;
+    let d = cad_values::Vec3::new(0.0, 0.0, 214.0) - plane.origin;
+    let at = [d.dot(plane.x), d.dot(plane.y)];
+    run(&mut s, "frame.profile.insert", json!({"profile": {"kind": "aluminum_30x30x1.8"}, "at": at}));
+    run(&mut s, "sketch.finish", json!({}));
+    run(&mut s, "solid.extrude", json!({"sketch": top, "distance": 200, "operation": "join"}));
+    assert_eq!(names(&s), vec!["欧标3030-414mm_1#".to_string()]);
 }
 
 /// #35163: a gap to a surface body of two faces meeting at a sharp corner trims the bar short of the face

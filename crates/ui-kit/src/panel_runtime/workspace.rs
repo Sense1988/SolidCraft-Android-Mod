@@ -463,6 +463,15 @@ impl WorkspacePanelHost {
         }
     }
 
+    /// Reserve a bottom band (the view's navigation bar) that side columns end above.
+    pub fn set_bottom_clear(&mut self, bottom_clear: Option<LogicalRect>) {
+        let bottom_clear = bottom_clear.filter(|bounds| bounds.validate().is_ok());
+        if self.options.geometry.bottom_clear != bottom_clear {
+            self.invalidate_geometry();
+            self.options.geometry.bottom_clear = bottom_clear;
+        }
+    }
+
     pub fn set_float_on_empty_drop(&mut self, enabled: bool) {
         self.float_on_empty_drop = enabled;
         self.interaction.set_float_on_empty_drop(enabled);
@@ -2907,6 +2916,7 @@ impl PanelHost for WorkspaceContentHost<'_> {
                                         || paint_section.header_content.is_some()
                                         || tab_drop.is_some()
                                         || section.tabs.len() + section.hidden_tabs.len() > 1),
+                                compact_title: paint_section.inline && paint_section.instance.0 == "history",
                                 rtl: self.layout.direction == Direction::Rtl,
                             },
                             if matches!(target, HostPointerTarget::Header { instance } | HostPointerTarget::Tab { instance }

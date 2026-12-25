@@ -16,6 +16,7 @@
 //!   gives them for working out section properties.
 
 use super::Profile;
+use crate::frame_aluminum;
 
 #[cfg(test)]
 #[path = "frame_sizes_tests.rs"]
@@ -30,10 +31,13 @@ pub enum Family {
     Shs,
     Rhs,
     Chs,
+    /// Aluminium T-slot extrusions of the 15/20/30/40 series, by wall.
+    Aluminum,
 }
 
 impl Family {
-    pub const ALL: [Family; 6] = [Family::Rsc, Family::Pfc, Family::Rsa, Family::Shs, Family::Rhs, Family::Chs];
+    pub const ALL: [Family; 7] =
+        [Family::Rsc, Family::Pfc, Family::Rsa, Family::Shs, Family::Rhs, Family::Chs, Family::Aluminum];
 
     /// The letters a size's name starts with.
     pub fn prefix(self) -> &'static str {
@@ -44,6 +48,7 @@ impl Family {
             Family::Shs => "SHS",
             Family::Rhs => "RHS",
             Family::Chs => "CHS",
+            Family::Aluminum => "EU",
         }
     }
 
@@ -56,6 +61,7 @@ impl Family {
             Family::Shs => "BS EN 10210-2, hot-finished square hollow sections",
             Family::Rhs => "BS EN 10210-2, hot-finished rectangular hollow sections",
             Family::Chs => "BS EN 10210-2, hot-finished circular hollow sections",
+            Family::Aluminum => "Aluminium T-slot extrusions, 15/20/30/40 series (outlines tabulated in frame_aluminum)",
         }
     }
 
@@ -80,6 +86,7 @@ impl Family {
             Family::Chs => {
                 "Steel for Life Blue Book, hot-finished CHS: steelforlifebluebook.co.uk/hfchs/ec3-ukna/section-properties-dimensions-properties"
             }
+            Family::Aluminum => "The outlines this project tabulates itself, drawn from its own DXF library (frame_aluminum: area and mass included)",
         }
     }
 
@@ -93,6 +100,7 @@ impl Family {
             "SHS" => Some(Family::Shs),
             "RHS" => Some(Family::Rhs),
             "CHS" => Some(Family::Chs),
+            "EU" | "ALU" => Some(Family::Aluminum),
             _ => None,
         }
     }
@@ -168,6 +176,10 @@ pub fn standard_sizes() -> Vec<StandardSize> {
     }
     for &(d, t, a) in CHS {
         out.push(size(Family::Chs, vec![d, t], None, Profile::RoundTube { diameter: d, wall: t }, a, false));
+    }
+    for al in frame_aluminum::SIZES {
+        let profile = Profile::Aluminum { size: al.label.to_string() };
+        out.push(size(Family::Aluminum, vec![al.w, al.h, al.wall], None, profile, al.area / 100.0, false));
     }
     out
 }

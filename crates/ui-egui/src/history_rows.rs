@@ -22,8 +22,10 @@ pub(crate) struct HistoryFeature {
 }
 
 impl HistoryFeature {
-    pub(crate) fn of(feature: &Feature) -> Self {
-        let sketch = matches!(feature.kind, FeatureKind::Sketch { .. });
+    pub(crate) fn of(feature: &Feature, face_profile: bool) -> Self {
+        // A sketch a feature drew for a face it uses is that feature's own face profile: it gets
+        // no row of its own, the feature reads as made from the face.
+        let sketch = matches!(feature.kind, FeatureKind::Sketch { .. }) && !face_profile;
         Self { id: feature.id, sketch, inputs: if sketch { Vec::new() } else { feature.kind.input_sketches() } }
     }
 }
@@ -306,6 +308,28 @@ mod tests {
     }
 
     #[test]
+    fn a_face_extrudes_generated_profile_gets_no_history_row() {
+        use serde_json::json;
+        let mut session = solidcraft_engine_app::session();
+        session.execute("solid.box", &json!({"length":40,"width":30,"height":20,"name":"Base"})).unwrap();
+        let pad = session
+            .execute("solid.extrude", &json!({"face":[5,5,20],"distance":10,"operation":"new","name":"Pad"}))
+            .unwrap()["feature"]
+            .as_u64()
+            .unwrap();
+        let solidcraft_engine::doc::FeatureKind::Extrude { sketch, .. } = session.doc.feature(pad).unwrap().kind else {
+            panic!("an extrude");
+        };
+        let profile = sketch.0;
+        let features: Vec<HistoryFeature> =
+            session.doc.features.iter().map(|feature| HistoryFeature::of(feature, session.doc.face_profile_sketch(feature.id))).collect();
+        let row = features.iter().find(|feature| feature.id == profile).unwrap();
+        assert!(session.doc.face_profile_sketch(profile));
+        assert!(!row.sketch, "the face profile is not listed as a sketch the user made");
+        assert_eq!(features.len(), 3, "box, generated profile, extrude");
+    }
+
+    #[test]
     fn features_read_the_sketches_they_are_built_from_out_of_the_design() {
         use serde_json::json;
         let mut session = solidcraft_engine_app::session();
@@ -319,7 +343,8 @@ mod tests {
             session.execute(command, &params).unwrap();
         }
         let id = |name: &str| session.doc.find_feature(name).unwrap().id;
-        let features: Vec<HistoryFeature> = session.doc.features.iter().map(HistoryFeature::of).collect();
+        let features: Vec<HistoryFeature> =
+            session.doc.features.iter().map(|feature| HistoryFeature::of(feature, session.doc.face_profile_sketch(feature.id))).collect();
         assert_eq!(
             features.iter().map(|feature| (feature.id, feature.sketch)).collect::<Vec<_>>(),
             vec![(id("Profile"), true), (id("Block"), false), (id("Copy"), false)]

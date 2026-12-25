@@ -2,6 +2,7 @@
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
+use solidcraft_doc::frame_aluminum;
 use solidcraft_doc::construct::{DatumItem, GeoRef, ObjectAt};
 use solidcraft_doc::{
     AxisRef, Direction, Expr, Extent, FeatureKind, LoftConnector, LoftConnectorPoint, LoftEndLeave, LoftTip, OffsetEdges, Operation, PlaneRef,
@@ -107,6 +108,9 @@ pub static COMMANDS: &[CommandSpec] = &[
             "targets?: [body] (Join from a face, or from a sketch on a body's face, defaults to that face's body and, To Object, the body `to` lies on; explicit targets or participants override)",
             feature_common_doc!(all_bodies_touched),
             "; with all_bodies_touched, a Cut or Intersect from a profile on the face of a body in a component inside the active one still changes only the bodies of that component",
+            "; name?; ",
+            "body_name?; ",
+            "body_name_mode?: auto|aluminum|wood (Extrude's body naming choice: auto keeps the automatic naming, including aluminium sections; aluminum names the solid by the aluminium T-slot rule such as 欧标3030-1900mm_1#; wood names a board by its length x width x thickness such as 木板1200x600x18mm_1#); ",
             "; thin?: true (Thin: a wall along sketch curves instead of the profiles) with curves?: [curve ids] (open chains and closed loops, joined where they meet end to end; default: every drawn curve of the sketch) or profiles (the wall follows their outline, outer and holes, only the pieces of the curves that bound them; not with curves), thickness: expr, side?: center|inside|outside|two_sides (a closed loop's inside is the area it encloses, an open chain's the side it bends toward, a straight line's the left of its first curve as drawn; default center), thickness2?: expr (two_sides: the thickness outside), whole_curves?: bool (default true: the wall's offsets of one spline or ellipse on one side are one face; false: a face per fitted piece, as thin extrudes saved before it keep); ",
             "corners are mitred, crossing walls are one",
         )),
@@ -2086,9 +2090,194 @@ fn extrude(s: &mut Session, p: &Value) -> Result<Value> {
     super::extrude_component::construct(s, p, "solid.extrude", extrude_profiles)
 }
 
+/// The name a solid extruded from an aluminium T-slot section takes, as the aluminium add-in
+/// names it: `欧标3030-1900mm_1#`.
+///
+/// The section is tabulated, so its area names its size, and the extrude's reach is its length.
+/// The number counts the solids already named that way, so the next one is `_2#`.
+fn aluminum_body_name(s: &Session, p: &Value, cmd: &str) -> Option<String> {
+    if p.get("body_name").and_then(Value::as_str).is_some_and(|n| !n.trim().is_empty()) {
+        return None; // the user named it
+    }
+    match p.get("operation").and_then(Value::as_str) {
+        None | Some("new") | Some("new_body") | Some("NewBody") => {}
+        _ => return None, // a join, a cut or a new component does not make this body
+    }
+    let sid = feature_sketch(s, p, cmd).ok()?;
+    let st = s.model.state();
+    let ss = st.sketch(sid)?;
+    let sel = profiles_or_default(s, p, sid, cmd).ok()?;
+    let sizes = frame_aluminum::SIZES;
+    let find = |area: f64| sizes.iter().find(|z| z.area > 0.1 && (z.area - area).abs() / z.area <= 0.005);
+    // The picked profiles' areas first; then anything the sketch drew, so a pick whose index
+    // does not land in `profiles` still names the solid it makes.
+    let mut areas: Vec<f64> = Vec::new();
+    match &sel {
+        ProfileSel::Indices { indices } => areas.extend(indices.iter().filter_map(|i| ss.profiles.get(*i).map(|p| p.area))),
+        other => {
+            if let Ok(indices) = solidcraft_doc::profile_selection_indices(ss, other) {
+                areas.extend(indices.iter().filter_map(|i| ss.profiles.get(*i).map(|p| p.area)));
+            }
+        }
+    }
+    let size = areas.iter().find_map(|a| find(*a)).or_else(|| ss.profiles.iter().find_map(|p| find(p.area)))?;
+    let reach = super::extrude_reach(s, p)?.abs();
+    if reach <= 0.5 {
+        return None;
+    }
+    let (short, long) = (size.w.min(size.h), size.w.max(size.h));
+    let prefix = format!("欧标{}{}-{}mm_", short as i64, long as i64, reach.round() as i64);
+    let n = st.bodies.iter().filter(|b| b.name.starts_with(&prefix)).count() + 1;
+    Some(format!("{prefix}{n}#"))
+}
+
+/// The aluminium size and length an aluminium body's name carries (`欧标3030-214mm_1#`): the
+/// tabulated size its `3030` stands for, and the length before `mm`.
+fn aluminum_name_size(name: &str) -> Option<(&'static frame_aluminum::AluminumSize, i64)> {
+    let rest = name.strip_prefix("欧标")?;
+    let (dims, tail) = rest.split_once('-')?;
+    let (len, _) = tail.split_once("mm_")?;
+    let len: i64 = len.parse().ok()?;
+    let size = frame_aluminum::SIZES.iter().find(|s| {
+        let (short, long) = (s.w.min(s.h) as i64, s.w.max(s.h) as i64);
+        format!("{short}{long}") == dims
+    })?;
+    Some((size, len))
+}
+
+/// How far `body` reaches along `axis` (a unit vector): the span of its vertices, or its exact
+/// box's where it has no vertex to measure.
+fn extent_along_axis(body: &solidcraft_kernel::Body, axis: Vec3) -> Option<f64> {
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for i in 0..body.vertex_count() {
+        if let Some(p) = body.vertex_point(i) {
+            let t = p.x * axis.x + p.y * axis.y + p.z * axis.z;
+            lo = lo.min(t);
+            hi = hi.max(t);
+        }
+    }
+    if hi > lo {
+        return Some(hi - lo);
+    }
+    let bx = body.exact_bounds().ok()?;
+    Some(axis.x.abs() * (bx.max.x - bx.min.x) + axis.y.abs() * (bx.max.y - bx.min.y) + axis.z.abs() * (bx.max.z - bx.min.z))
+}
+
+/// A Join extrude that lengthens an aluminium T-slot body names it after the length it now has,
+/// as the aluminium add-in does: `欧标3030-214mm_1#` grown by 200 reads `欧标3030-414mm_1#`.
+///
+/// The section must be the body's own tabulated one, and the length is how far the body reaches
+/// along the sketch plane's normal, so a Join that adds another profile, or runs into the body,
+/// leaves the name as it is.
+fn aluminum_join_rename(s: &mut Session, p: &Value, cmd: &str, reply: &Value) {
+    if p.get("body_name").and_then(Value::as_str).is_some_and(|n| !n.trim().is_empty()) {
+        return; // the user named it
+    }
+    let Some(id) = reply.get("feature").and_then(Value::as_u64) else { return };
+    let renamed = (|| {
+        let f = s.doc.feature(id)?;
+        let FeatureKind::Extrude { sketch, operation: Operation::Join, targets, .. } = &f.kind else { return None };
+        // The body the Join takes: its targets, or the one body it may change when it names none.
+        let candidates: Vec<String> = if targets.is_empty() {
+            f.participants.clone()
+        } else {
+            targets.iter().map(ToString::to_string).collect()
+        };
+        let [target] = candidates.as_slice() else { return None };
+        let target = target.clone();
+        let (size, old_len) = aluminum_name_size(&target)?;
+        let st = s.model.state();
+        let ss = st.sketch(**sketch)?;
+        // The same section the body was made from: a Join of another profile keeps the name.
+        let same = ss.profiles.iter().any(|pr| size.area > 0.1 && (pr.area - size.area).abs() / size.area <= 0.005);
+        if !same {
+            return None;
+        }
+        let len = extent_along_axis(&st.body(&target)?.body, ss.plane.normal()).map(|l| l.round() as i64)?;
+        if len == old_len {
+            return None;
+        }
+        let (short, long) = (size.w.min(size.h) as i64, size.w.max(size.h) as i64);
+        let prefix = format!("欧标{short}{long}-{len}mm_");
+        let n = st.bodies.iter().filter(|b| b.name != target && b.name.starts_with(&prefix)).count() + 1;
+        let name = format!("{prefix}{n}#");
+        (name != target).then_some((target, name))
+    })();
+    let Some((old, new)) = renamed else { return };
+    // Best effort: the extrude itself has already succeeded.
+    let _ = super::browser::rename_one(s, cmd, &old, &new, true);
+}
+
+/// The names a wood-board extrude takes, one for each selected profile, in the order the
+/// profiles make bodies: its length, width and thickness in mm, longest first, and the count of
+/// boards already named that way (`木板1200x600x18mm_1#`). The first two are the profile's own
+/// bounds in the sketch plane; the extrusion reach is the thickness.
+fn wood_body_names(s: &Session, p: &Value, cmd: &str) -> Option<Vec<String>> {
+    if p.get("body_name").and_then(Value::as_str).is_some_and(|n| !n.trim().is_empty()) {
+        return None; // the user named it
+    }
+    if p.get("body_names").and_then(Value::as_array).is_some_and(|names| !names.is_empty()) {
+        return None;
+    }
+    match p.get("operation").and_then(Value::as_str) {
+        None | Some("new") | Some("new_body") | Some("NewBody") => {}
+        _ => return None,
+    }
+    let sid = feature_sketch(s, p, cmd).ok()?;
+    let st = s.model.state();
+    let ss = st.sketch(sid)?;
+    let sel = profiles_or_default(s, p, sid, cmd).ok()?;
+    let indices: Vec<usize> = match &sel {
+        ProfileSel::Indices { indices } => indices.clone(),
+        other => solidcraft_doc::profile_selection_indices(ss, other).unwrap_or_else(|_| (0..ss.profiles.len()).collect()),
+    };
+    if indices.is_empty() {
+        return None;
+    }
+    let reach = super::extrude_reach(s, p)?.abs();
+    if !reach.is_finite() || reach <= 0.5 {
+        return None;
+    }
+    let mut counts: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
+    let mut names = Vec::with_capacity(indices.len());
+    for index in indices {
+        let profile = ss.profiles.get(index)?;
+        let (lo, hi) = solidcraft_doc::frame::profile_bounds(std::slice::from_ref(&profile.region))?;
+        let mut dims = [(hi.x - lo.x).abs(), (hi.y - lo.y).abs(), reach];
+        if dims.iter().any(|d| !d.is_finite() || *d <= 0.5) {
+            return None;
+        }
+        dims.sort_by(|a, b| b.total_cmp(a));
+        let [long, wide, thick] = dims.map(|d| d.round() as i64);
+        let prefix = format!("木板{long}x{wide}x{thick}mm_");
+        let existing = st.bodies.iter().filter(|b| b.name.starts_with(&prefix)).count() as u64;
+        let next = counts.entry(prefix.clone()).or_insert(existing + 1);
+        names.push(format!("{prefix}{next}#"));
+        *next += 1;
+    }
+    Some(names)
+}
+
 /// The extrusions `p` asks for, in the active component.
 fn extrude_profiles(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "solid.extrude";
+    let naming = str_(p, "body_name_mode").map(str::to_ascii_lowercase);
+    // Automatic naming matches an aluminium T-slot section, as the add-in does; the aluminium
+    // choice uses that same rule, and the wood-board choice names each board by its own dimensions.
+    let mut params = p.clone();
+    if naming.as_deref() == Some("wood") {
+        if let Some(names) = wood_body_names(s, &params, cmd)
+            && let Value::Object(m) = &mut params
+        {
+            m.remove("body_name");
+            m.insert("body_names".into(), json!(names));
+        }
+    } else if let Some(name) = aluminum_body_name(s, &params, cmd)
+        && let Value::Object(m) = &mut params
+    {
+        m.insert("body_name".into(), json!(name));
+    }
+    let p: &Value = &params;
     let grouped = if let Some(value) = p.get("faces") {
         if p.get("face").is_some() || p.get("sketch").is_some() || p.get("profiles").is_some() {
             return Err(bad(cmd, "faces cannot be combined with face, sketch or profiles"));
@@ -2111,6 +2300,7 @@ fn extrude_profiles(s: &mut Session, p: &Value) -> Result<Value> {
             let mut reply = Value::Null;
             for profile in profiles {
                 reply = extrude_from(s, p, Some(profile))?;
+                aluminum_join_rename(s, p, cmd, &reply);
             }
             return Ok(reply);
         }
@@ -2123,7 +2313,9 @@ fn extrude_profiles(s: &mut Session, p: &Value) -> Result<Value> {
         }
         None
     };
-    extrude_from(s, p, grouped)
+    let reply = extrude_from(s, p, grouped)?;
+    aluminum_join_rename(s, p, cmd, &reply);
+    Ok(reply)
 }
 
 fn extrude_from(s: &mut Session, p: &Value, grouped: Option<FaceProfile>) -> Result<Value> {

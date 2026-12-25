@@ -158,13 +158,15 @@ impl RowPlan {
                     if hidden.get(index).copied().unwrap_or(false) {
                         HistoryFeature { id: feature.id, sketch: false, inputs: Vec::new() }
                     } else {
-                        HistoryFeature::of(feature)
+                        HistoryFeature::of(feature, doc.face_profile_sketch(feature.id))
                     }
                 })
                 .collect();
             crate::history_rows::rows(&listed, &groups, doc.marker, true)
         } else {
-            let sketch = |feature: &solidcraft_engine::doc::Feature| matches!(feature.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. });
+            let sketch = |feature: &solidcraft_engine::doc::Feature| {
+                matches!(feature.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. }) && !doc.face_profile_sketch(feature.id)
+            };
             HistoryRows::in_order(doc.features.iter().map(|feature| (feature.id, sketch(feature))))
         };
         let mut index_of = HashMap::with_capacity(features.len());

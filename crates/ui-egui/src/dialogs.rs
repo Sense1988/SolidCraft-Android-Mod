@@ -189,24 +189,34 @@ fn other_body_names(names: &[String], requests: &[String]) -> Vec<String> {
 /// replace (#29701).
 fn apply_body_name(app: &SolveApp, d: &Dialog, cmds: &mut [(String, Value)]) {
     let Some(new_body) = body_name_slot(&d.kind) else { return };
-    let name = typed_body_name(d).filter(|_| new_body || keeps_removed(d));
+    let apply = new_body || keeps_removed(d);
     let edited = d.editing.and_then(|(id, _)| app.session.doc.feature(id));
     let (names, requests) = match edited {
         Some(f) if keeps_removed(d) => (f.kept_names.as_slice(), f.requested_kept_names.as_slice()),
         Some(f) => (f.body_names.as_slice(), f.requested_body_names.as_slice()),
         None => Default::default(),
     };
-    let name = name.filter(|name| names.first().is_none_or(|shown| shown.trim() != *name));
+    let mut name = typed_body_name(d).filter(|_| apply);
+    name = name.filter(|name| names.first().is_none_or(|shown| shown.trim() != *name));
     let others = other_body_names(names, requests);
+    let mode = d
+        .extra
+        .get("body_name_mode")
+        .and_then(Value::as_str)
+        .filter(|m| matches!(*m, "aluminum" | "wood"))
+        .filter(|_| apply);
     for (i, (cmd, params)) in cmds.iter_mut().enumerate() {
         let target = if cmd == "timeline.redefine" { params.get_mut("params") } else { Some(params) };
         let Some(map) = target.and_then(Value::as_object_mut) else { continue };
         map.remove("body_name");
+        map.remove("body_name_mode");
         if let (0, Some(name)) = (i, name) {
             map.insert("body_name".into(), json!(name));
             if !others.is_empty() {
                 map.insert("body_names".into(), json!(others));
             }
+        } else if let (0, Some(mode)) = (i, mode) {
+            map.insert("body_name_mode".into(), json!(mode));
         }
     }
 }
@@ -362,6 +372,8 @@ crate::dialog_descriptor::dialog_descriptors! {
         ; custom {
             /// Pick a plane or planar face; the sketch starts on it at once.
             Sketch,
+            /// A built-in profile's section drawn into the sketch being edited.
+            FrameInsert(crate::dialogs_frame_insert::Insert),
             /// Parting Draft (#12626): the parting plane, the angle and the method
             /// (enlarge at the parting line, or shrink at the far ends); the body is the only one
             /// unless one is picked.
@@ -2085,6 +2097,7 @@ impl Dialog {
                     .or_else(|| crate::view_gizmo::start(app, id))
                     .or_else(|| crate::dialogs_plastic::start(app, id))
                     .or_else(|| crate::dialogs_frame::start(app, id))
+                    .or_else(|| crate::dialogs_frame_insert::start(app, id))
                     .or_else(|| crate::dialogs_shaft_spline::start(app, id))
                     .or_else(|| crate::dialogs_end_cap::start(app, id))
                     .or_else(|| crate::dialogs_end_plate::start(app, id))
@@ -2472,6 +2485,7 @@ impl Dialog {
         if matches!(d.kind, Kind::Move { .. }) {
             d.active = 0;
         }
+        default_extrude_operation(&mut d);
         // Preselected items are already the dialog's inputs: the control reply and the first
         // viewport paint must see the same measurement, without waiting for the panel to draw.
         update_measure(app, &mut d);
@@ -2575,6 +2589,9 @@ impl Dialog {
         {
             inp.items = single_profile(s, sketch);
             self.advance();
+        }
+        if matches!(self.kind, Kind::Extrude { .. }) {
+            default_extrude_operation(self);
         }
     }
 
@@ -5412,6 +5429,7 @@ fn title(k: &Kind) -> &'static str {
         Kind::PartingDraft { .. } => "cmd.solid.parting_draft",
         Kind::EditInk(_) => "cmd.sketch.edit_ink",
         Kind::SketchModify(k) => k.title(),
+        Kind::FrameInsert(_) => "Insert Profile",
         _ => k.simple_metadata().map_or("", |(_, title)| title),
     }
 }
@@ -9400,6 +9418,23 @@ fn make_new_body(d: &mut Dialog) {
     targets::clear(d);
 }
 
+/// A new Extrude window starts as a new body when its profile comes from sketch elements, and
+/// as a Join when it is extruded from a body face/section. The operation stays changeable.
+fn default_extrude_operation(d: &mut Dialog) {
+    if d.editing.is_some() {
+        return;
+    }
+    let has_picks = d.inputs.first().is_some_and(|input| !input.items.is_empty());
+    let on_face = d.inputs.first().is_some_and(|input| input.items.iter().any(|sel| matches!(sel, Sel::Face { .. })));
+    if !has_picks {
+        return;
+    }
+    let Kind::Extrude { operation, auto_op, .. } = &mut d.kind else { return };
+    *operation = usize::from(on_face);
+    *auto_op = false;
+    d.op_auto.manual = true;
+}
+
 fn enter_applies(d: &Dialog) -> bool {
     !matches!(d.kind, Kind::Sketch | Kind::Measure { .. } | Kind::ConfirmDelete { .. })
         && !matches!(&d.kind, Kind::Motion(k) if k.wide())
@@ -13272,6 +13307,7 @@ fn feature_commands(app: &SolveApp, d: &Dialog, preview: bool) -> Result<Vec<(St
         Kind::ShaftSpline(k) => return crate::dialogs_shaft_spline::commands_with(app, k, &d.inputs),
         Kind::Plastic(k) => return crate::dialogs_plastic::commands(app, k, &d.inputs, &d.extra),
         Kind::Frame(k) => return crate::dialogs_frame::commands(app, k, &d.inputs, &d.extra),
+        Kind::FrameInsert(k) => return crate::dialogs_frame_insert::commands(app, k, &d.inputs),
         Kind::EndCap(k) => return crate::dialogs_end_cap::commands(app, k, &d.inputs, &d.extra),
         Kind::EndPlate(k) => return crate::dialogs_end_plate::commands(app, k, &d.inputs, &d.extra),
         // with the picks in the view and the weld it replaces: OK places what the preview shows
