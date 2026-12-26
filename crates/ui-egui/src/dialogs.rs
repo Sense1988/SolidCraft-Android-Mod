@@ -201,22 +201,30 @@ fn apply_body_name(app: &SolveApp, d: &Dialog, cmds: &mut [(String, Value)]) {
     let others = other_body_names(names, requests);
     let mode = d
         .extra
-        .get("body_name_mode")
+        .get("body_type")
         .and_then(Value::as_str)
-        .filter(|m| matches!(*m, "aluminum" | "wood"))
+        .filter(|m| matches!(*m, "acrylic" | "aluminum" | "wood"))
         .filter(|_| apply);
+    let colour = d.extra.get("body_colour").filter(|_| apply);
     for (i, (cmd, params)) in cmds.iter_mut().enumerate() {
         let target = if cmd == "timeline.redefine" { params.get_mut("params") } else { Some(params) };
         let Some(map) = target.and_then(Value::as_object_mut) else { continue };
         map.remove("body_name");
         map.remove("body_name_mode");
-        if let (0, Some(name)) = (i, name) {
-            map.insert("body_name".into(), json!(name));
-            if !others.is_empty() {
-                map.insert("body_names".into(), json!(others));
+        map.remove("body_appearance");
+        if i == 0 {
+            if let Some(name) = name {
+                map.insert("body_name".into(), json!(name));
+                if !others.is_empty() {
+                    map.insert("body_names".into(), json!(others));
+                }
             }
-        } else if let (0, Some(mode)) = (i, mode) {
-            map.insert("body_name_mode".into(), json!(mode));
+            if let Some(mode) = mode {
+                map.insert("body_name_mode".into(), json!(mode));
+            }
+            if let Some(colour) = colour {
+                map.insert("body_appearance".into(), colour.clone());
+            }
         }
     }
 }
@@ -8535,6 +8543,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     // the inputs OK sends: a box the window's first pass adds after it would change the check's
     // inputs on its next pass (a first frame run again, #32529), setting that check aside.
     targets::sync(&app.session, &mut d);
+    default_extrude_operation(&mut d);
     crate::op_auto::update(app, &mut d);
     // A check running beside the window, or waiting for its inputs to stand still, is taken in
     // (and started) on a later frame.
@@ -9552,19 +9561,18 @@ fn make_new_body(d: &mut Dialog) {
     targets::clear(d);
 }
 
-/// A new Extrude window starts as a new body when its profile comes from sketch elements, and
-/// as a Join when it is extruded from a body face/section. The operation stays changeable.
+/// An Extrude whose profile is a body face/section defaults to Join (Merge) instead of New Body.
+/// The operation stays changeable by hand; sketch-based extrudes keep the automatic operation.
 fn default_extrude_operation(d: &mut Dialog) {
     if d.editing.is_some() {
         return;
     }
-    let has_picks = d.inputs.first().is_some_and(|input| !input.items.is_empty());
     let on_face = d.inputs.first().is_some_and(|input| input.items.iter().any(|sel| matches!(sel, Sel::Face { .. })));
-    if !has_picks {
+    if !on_face {
         return;
     }
     let Kind::Extrude { operation, auto_op, .. } = &mut d.kind else { return };
-    *operation = usize::from(on_face);
+    *operation = 1;
     *auto_op = false;
     d.op_auto.manual = true;
 }

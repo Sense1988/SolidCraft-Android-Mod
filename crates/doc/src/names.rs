@@ -208,7 +208,7 @@ pub fn copy_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
 /// returns the prefix through `_` and the number.
 pub(crate) fn body_family(name: &str) -> Option<(String, u64)> {
     let name = name.trim();
-    if !(name.starts_with("木板") || name.starts_with("欧标")) {
+    if !(name.starts_with("木材") || name.starts_with("木板") || name.starts_with("有机玻璃") || name.starts_with("欧标")) {
         return None;
     }
     let rest = name.strip_suffix('#')?;

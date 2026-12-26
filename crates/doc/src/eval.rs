@@ -15587,13 +15587,14 @@ fn body_extent_along(body: &kernel::Body, axis: Vec3) -> Option<f64> {
     Some(axis.x.abs() * (bx.max.x - bx.min.x) + axis.y.abs() * (bx.max.y - bx.min.y) + axis.z.abs() * (bx.max.z - bx.min.z))
 }
 
-/// A wood-board extrude body's name from its own dimensions along the sketch axes and normal.
+/// A wood-board or acrylic-sheet extrude body's name from its own dimensions along the sketch axes and normal.
 fn wood_tool_name(
     state: &ModelState,
     names: &mut BodyNames,
     counts: &mut std::collections::HashMap<String, u64>,
     body: &kernel::Body,
     axes: (Vec3, Vec3, Vec3),
+    prefix_label: &str,
 ) -> Option<String> {
     let mut dims = [body_extent_along(body, axes.0)?.abs(), body_extent_along(body, axes.1)?.abs(), body_extent_along(body, axes.2)?.abs()];
     if dims.iter().any(|d| !d.is_finite() || *d <= 0.5) {
@@ -15601,7 +15602,7 @@ fn wood_tool_name(
     }
     dims.sort_by(|a, b| b.total_cmp(a));
     let [long, wide, thick] = dims.map(|d| d.round() as i64);
-    let prefix = format!("木板{long}x{wide}x{thick}mm_");
+    let prefix = format!("{prefix_label}{long}x{wide}x{thick}mm_");
     let existing = state.bodies.iter().filter(|b| b.name.starts_with(&prefix)).count() as u64;
     let next = counts.entry(prefix.clone()).or_insert(existing + 1);
     loop {
@@ -17220,7 +17221,7 @@ fn apply_traced_with(
         // An Extrude whose stored names are wood-board names names each board by its own
         // dimensions; this also corrects names saved by versions that measured all profiles together.
         let wood_axes = if let FeatureKind::Extrude { sketch, .. } = &f.kind {
-            let wood_name = |n: &str| crate::names::body_family(n).is_some_and(|(prefix, _)| prefix.starts_with("木板"));
+            let wood_name = |n: &str| crate::names::body_family(n).is_some_and(|(prefix, _)| prefix.starts_with("木材") || prefix.starts_with("木板") || prefix.starts_with("有机玻璃"));
             let primary = f.body_names.first().or_else(|| f.requested_body_names.first()).is_some_and(|n| wood_name(n));
             let defaultish = f.body_names.iter().all(|n| {
                 let n = n.trim();
@@ -17239,7 +17240,14 @@ fn apply_traced_with(
             // A copy with a stored name keeps it. Once stored names number copies after the seed,
             // they keep counting on from it: a renamed copy leaves that numbering alone (#30356).
             let seed_numbers = seed.filter(|seed| stored_copy_numbers(f, seed));
-            let wood = wood_axes.and_then(|axes| wood_tool_name(state, &mut copy_names, &mut wood_counts, &t.body, axes));
+            let label = if f.body_names.iter().chain(f.requested_body_names.iter()).any(|n| n.starts_with("有机玻璃")) {
+                "有机玻璃"
+            } else if f.body_names.iter().chain(f.requested_body_names.iter()).any(|n| n.starts_with("木材")) {
+                "木材"
+            } else {
+                "木板"
+            };
+            let wood = wood_axes.and_then(|axes| wood_tool_name(state, &mut copy_names, &mut wood_counts, &t.body, axes, label));
             let name = if let Some(name) = wood {
                 name
             } else {

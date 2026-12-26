@@ -110,7 +110,7 @@ pub static COMMANDS: &[CommandSpec] = &[
             "; with all_bodies_touched, a Cut or Intersect from a profile on the face of a body in a component inside the active one still changes only the bodies of that component",
             "; name?; ",
             "body_name?; ",
-            "body_name_mode?: auto|aluminum|wood (Extrude's body naming choice: auto keeps the automatic naming, including aluminium sections; aluminum names the solid by the aluminium T-slot rule such as 欧标3030-1900mm_1#; wood names a board by its length x width x thickness such as 木板1200x600x18mm_1#); ",
+            "body_name_mode?: auto|acrylic|aluminum|wood (Extrude's body naming choice: auto keeps the automatic naming; acrylic names a sheet by its length x width x thickness such as 有机玻璃1200x600x18mm_1#; aluminum names the solid by the aluminium T-slot rule such as 欧标3030-1900mm_1#; wood names a board by its length x width x thickness such as 木材1200x600x18mm_1#); ",
             "; thin?: true (Thin: a wall along sketch curves instead of the profiles) with curves?: [curve ids] (open chains and closed loops, joined where they meet end to end; default: every drawn curve of the sketch) or profiles (the wall follows their outline, outer and holes, only the pieces of the curves that bound them; not with curves), thickness: expr, side?: center|inside|outside|two_sides (a closed loop's inside is the area it encloses, an open chain's the side it bends toward, a straight line's the left of its first curve as drawn; default center), thickness2?: expr (two_sides: the thickness outside), whole_curves?: bool (default true: the wall's offsets of one spline or ellipse on one side are one face; false: a face per fitted piece, as thin extrudes saved before it keep); ",
             "corners are mitred, crossing walls are one",
         )),
@@ -2226,12 +2226,12 @@ fn extent_along_axis(body: &solidcraft_kernel::Body, axis: Vec3) -> Option<f64> 
 ///
 /// The section must be the body's own tabulated one, and the length is how far the body reaches
 /// along the sketch plane's normal, so a Join that adds another profile, or runs into the body,
-/// leaves the name as it is.
-fn aluminum_join_rename(s: &mut Session, p: &Value, cmd: &str, reply: &Value) {
+/// leaves the name as it is. Returns the new name when it renamed the body.
+fn aluminum_join_rename(s: &mut Session, p: &Value, cmd: &str, reply: &Value) -> Option<String> {
     if p.get("body_name").and_then(Value::as_str).is_some_and(|n| !n.trim().is_empty()) {
-        return; // the user named it
+        return None; // the user named it
     }
-    let Some(id) = reply.get("feature").and_then(Value::as_u64) else { return };
+    let Some(id) = reply.get("feature").and_then(Value::as_u64) else { return None };
     let renamed = (|| {
         let f = s.doc.feature(id)?;
         let FeatureKind::Extrude { sketch, operation: Operation::Join, targets, .. } = &f.kind else { return None };
@@ -2261,16 +2261,54 @@ fn aluminum_join_rename(s: &mut Session, p: &Value, cmd: &str, reply: &Value) {
         let name = format!("{prefix}{n}#");
         (name != target).then_some((target, name))
     })();
-    let Some((old, new)) = renamed else { return };
+    let Some((old, new)) = renamed else { return None };
     // Best effort: the extrude itself has already succeeded.
     let _ = super::browser::rename_one(s, cmd, &old, &new, true);
+    Some(new)
 }
 
-/// The names a wood-board extrude takes, one for each selected profile, in the order the
+/// Gives the bodies a new Extrude made the appearance chosen in the Body Type / colour picker.
+/// A face-based Join inherits the existing body's appearance and sends no `body_appearance`.
+fn apply_body_appearance(s: &mut Session, reply: &Value, p: &Value) {
+    if p.get("faces").is_some() || p.get("face").is_some() {
+        return;
+    }
+    let Some(v) = p.get("body_appearance") else { return };
+    let name = str_(v, "name");
+    let color = v.get("color").and_then(|c| {
+        let arr = c.as_array()?;
+        Some([arr.first()?.as_u64()? as u8, arr.get(1)?.as_u64()? as u8, arr.get(2)?.as_u64()? as u8])
+    });
+    let (Some(name), Some(color)) = (name, color) else { return };
+    let opacity = v.get("opacity").and_then(Value::as_f64).unwrap_or(1.0);
+    let pbr = v.get("pbr").and_then(|p| serde_json::from_value(p.clone()).ok());
+    let targets: Vec<String> = reply
+        .get("created_bodies")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect();
+    let targets: Vec<String> = {
+        let st = s.model.state();
+        targets.into_iter().filter(|n| st.body(n).is_some()).collect()
+    };
+    if targets.is_empty() {
+        return;
+    }
+    let look = solidcraft_doc::appearance::Look { name: name.to_string(), color, opacity, origin: None, pbr };
+    let doc = s.doc_mut();
+    for target in targets {
+        doc.appearances.bodies.insert(target, look.clone());
+    }
+}
+
+/// The names a board/sheet extrude takes, one for each selected profile, in the order the
 /// profiles make bodies: its length, width and thickness in mm, longest first, and the count of
-/// boards already named that way (`木板1200x600x18mm_1#`). The first two are the profile's own
-/// bounds in the sketch plane; the extrusion reach is the thickness.
-fn wood_body_names(s: &Session, p: &Value, cmd: &str) -> Option<Vec<String>> {
+/// bodies already named that way (`木材1200x600x18mm_1#` or `有机玻璃1200x600x18mm_1#`). The
+/// first two are the profile's own bounds in the sketch plane; the extrusion reach is the thickness.
+fn board_body_names(s: &Session, p: &Value, cmd: &str, prefix_label: &str) -> Option<Vec<String>> {
     if p.get("body_name").and_then(Value::as_str).is_some_and(|n| !n.trim().is_empty()) {
         return None; // the user named it
     }
@@ -2307,7 +2345,7 @@ fn wood_body_names(s: &Session, p: &Value, cmd: &str) -> Option<Vec<String>> {
         }
         dims.sort_by(|a, b| b.total_cmp(a));
         let [long, wide, thick] = dims.map(|d| d.round() as i64);
-        let prefix = format!("木板{long}x{wide}x{thick}mm_");
+        let prefix = format!("{prefix_label}{long}x{wide}x{thick}mm_");
         let existing = st.bodies.iter().filter(|b| b.name.starts_with(&prefix)).count() as u64;
         let next = counts.entry(prefix.clone()).or_insert(existing + 1);
         names.push(format!("{prefix}{next}#"));
@@ -2320,17 +2358,19 @@ fn wood_body_names(s: &Session, p: &Value, cmd: &str) -> Option<Vec<String>> {
 fn extrude_profiles(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "solid.extrude";
     let naming = str_(p, "body_name_mode").map(str::to_ascii_lowercase);
-    // Automatic naming matches an aluminium T-slot section, as the add-in does; the aluminium
-    // choice uses that same rule, and the wood-board choice names each board by its own dimensions.
+    // Only an explicit choice applies the custom naming rule: acrylic sheets and wood boards
+    // take their name from their dimensions, and aluminum profiles from the T-slot rule.
     let mut params = p.clone();
-    if naming.as_deref() == Some("wood") {
-        if let Some(names) = wood_body_names(s, &params, cmd)
+    if naming.as_deref() == Some("acrylic") || naming.as_deref() == Some("wood") {
+        let label = if naming.as_deref() == Some("acrylic") { "有机玻璃" } else { "木材" };
+        if let Some(names) = board_body_names(s, &params, cmd, label)
             && let Value::Object(m) = &mut params
         {
             m.remove("body_name");
             m.insert("body_names".into(), json!(names));
         }
-    } else if let Some(name) = aluminum_body_name(s, &params, cmd)
+    } else if naming.as_deref() == Some("aluminum")
+        && let Some(name) = aluminum_body_name(s, &params, cmd)
         && let Value::Object(m) = &mut params
     {
         m.insert("body_name".into(), json!(name));
@@ -2373,6 +2413,7 @@ fn extrude_profiles(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let reply = extrude_from(s, p, grouped)?;
     aluminum_join_rename(s, p, cmd, &reply);
+    apply_body_appearance(s, &reply, p);
     Ok(reply)
 }
 

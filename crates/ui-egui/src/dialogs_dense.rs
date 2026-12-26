@@ -1,7 +1,7 @@
 //! Dense ports of the common feature forms. Commands and parameter construction stay in dialogs.
 use super::tool_body::{PickLayout, ToolBody, picks_range, render};
 use super::*;
-use crate::tool_form::Field;
+use crate::tool_form::{Accessory, Field, Swatch};
 #[cfg(test)]
 use crate::ui_kit;
 use crate::ui_kit::parse_number;
@@ -1680,6 +1680,7 @@ pub(super) fn describe(app: &mut SolveApp, d: &mut Dialog, host: &mut impl ToolB
     enter |= edit_name_row(d, host);
     crate::hole_presets::options(app, host, d);
     enter |= body_name_row(d, host);
+    enter |= body_type_row(app, d, host);
     if let Some(operation) = trailing_cut_options(&d.kind) {
         cut_options(host, &mut d.extra, operation);
     }
@@ -1785,38 +1786,6 @@ fn body_name_row(d: &mut Dialog, host: &mut impl ToolBody) -> bool {
     // keeps its size instead of jumping as the row comes and goes (only those send the name, see
     // `apply_body_name`).
     let Some(new_body) = body_name_slot(&d.kind).map(|new_body| new_body || crate::dialogs::keeps_removed(d)) else { return false };
-    // Extrude names a body by a choice: automatic naming (as before), the aluminium T-slot rule,
-    // or a wood board's length x width x thickness.
-    if matches!(d.kind, Kind::Extrude { .. }) {
-        const MODES: [&str; 3] = ["", "aluminum", "wood"];
-        let stored = d.extra.get("body_name_mode").and_then(Value::as_str).unwrap_or("");
-        let existing = d.extra.get("body_name").and_then(Value::as_str).unwrap_or("").trim_start();
-        let initial = if let Some(i) = MODES.iter().position(|m| *m == stored) {
-            i
-        } else if existing.starts_with("欧标") {
-            1
-        } else if existing.starts_with("木板") {
-            2
-        } else {
-            0
-        };
-        let mut selected = initial;
-        let labels =
-            [solidcraft_ui_text::tr_by_id("ui.body_name_hint"), solidcraft_ui_text::tr_by_id("ui.body_name_aluminum"), solidcraft_ui_text::tr_by_id("ui.body_name_wood")];
-        let enter = render(host, [Field::choice("body_name_mode", "ui.body_name", &mut selected, &labels).enabled(new_body)]);
-        if !new_body {
-            return false;
-        }
-        if selected != initial {
-            d.extra.remove("body_name_mode");
-            d.extra.remove("body_name");
-            let mode = MODES.get(selected).copied().unwrap_or("");
-            if !mode.is_empty() {
-                d.extra.insert("body_name_mode".into(), json!(mode));
-            }
-        }
-        return enter;
-    }
     let mut name = d.extra.get("body_name").and_then(Value::as_str).unwrap_or_default().to_string();
     let enter = render(host, [Field::text("body_name", "ui.body_name", &mut name, tr!("ui.body_name_hint")).enabled(new_body)]);
     if !new_body {
@@ -1826,6 +1795,108 @@ fn body_name_row(d: &mut Dialog, host: &mut impl ToolBody) -> bool {
         d.extra.remove("body_name");
     } else {
         d.extra.insert("body_name".into(), json!(name));
+    }
+    enter
+}
+
+/// The Body Type of an existing body, read from its name or its appearance override.
+fn body_type_of(app: &SolveApp, body: &str) -> Option<usize> {
+    if body.starts_with("有机玻璃") {
+        return Some(0);
+    }
+    if body.starts_with("欧标") {
+        return Some(1);
+    }
+    if body.starts_with("木材") || body.starts_with("木板") {
+        return Some(2);
+    }
+    let name = app.session.doc.appearances.bodies.get(body)?.name.to_ascii_lowercase();
+    if name.contains("glass") {
+        Some(0)
+    } else if name.contains("aluminum") {
+        Some(1)
+    } else if name.contains("wood") || name.contains("walnut") || name.contains("oak") {
+        Some(2)
+    } else {
+        None
+    }
+}
+
+/// The Body Type row of a new Extrude body, with the swatches of its appearance library below it.
+/// A Join extruded from an existing body face inherits that body's type and colour: the dropdown is
+/// disabled but shows the type read from the body, and the colour picker is hidden.
+fn body_type_row(app: &mut SolveApp, d: &mut Dialog, host: &mut impl ToolBody) -> bool {
+    if !matches!(d.kind, Kind::Extrude { .. }) {
+        return false;
+    }
+    const MODES: [&str; 3] = ["acrylic", "aluminum", "wood"];
+    let labels = [
+        solidcraft_ui_text::tr_by_id("ui.body_name_acrylic"),
+        solidcraft_ui_text::tr_by_id("ui.body_name_aluminum"),
+        solidcraft_ui_text::tr_by_id("ui.body_name_wood"),
+    ];
+    let face_body = d.inputs.first().and_then(|inp| inp.items.iter().find_map(|sel| match sel {
+        Sel::Face { body, .. } => Some(body.as_str()),
+        _ => None,
+    }));
+    let on_face = face_body.is_some();
+    let stored = d.extra.get("body_type").and_then(Value::as_str).unwrap_or("");
+    let initial = MODES.iter().position(|m| *m == stored).unwrap_or(MODES.len());
+    let mut selected = if on_face {
+        body_type_of(app, face_body.unwrap_or("")).unwrap_or(MODES.len())
+    } else {
+        initial
+    };
+    let enter = render(host, [Field::choice("body_type", "ui.body_type", &mut selected, &labels).enabled(!on_face)]);
+    if !on_face && selected != initial {
+        d.extra.remove("body_type");
+        d.extra.remove("body_colour");
+        if let Some(mode) = MODES.get(selected) {
+            d.extra.insert("body_type".into(), json!(mode));
+        }
+    }
+    if on_face || selected >= MODES.len() {
+        return enter;
+    }
+    let category = match MODES[selected] {
+        "acrylic" => "Glass",
+        "aluminum" => "Aluminum",
+        "wood" => "Wood",
+        _ => return enter,
+    };
+    let looks: Vec<_> = crate::dialogs_appearance::library(app)
+        .into_iter()
+        .filter(|l| l.category.eq_ignore_ascii_case(category))
+        .collect();
+    let chosen = d.extra.get("body_colour").and_then(Value::as_str).map(str::to_string);
+    let mut chosen_key = chosen.clone();
+    let mut dragged = None;
+    let items: Vec<Swatch> = looks
+        .iter()
+        .map(|look| {
+            let key = look.name.clone();
+            Swatch {
+                selected: chosen.as_deref() == Some(key.as_str()),
+                key,
+                rgba: [look.color[0], look.color[1], look.color[2], (look.opacity.clamp(0.0, 1.0) * 255.0) as u8],
+                tip: look.name.clone(),
+                enabled: true,
+                target: None,
+            }
+        })
+        .collect();
+    render(host, [Field::accessory("body_colour_swatches", Accessory::Swatches { items, chosen: &mut chosen_key, dragged: &mut dragged })]);
+    if chosen_key != chosen {
+        if let Some(name) = chosen_key {
+            if let Some(look) = looks.iter().find(|l| l.name == name) {
+                d.extra.insert(
+                    "body_colour".into(),
+                    json!({"name": look.name, "color": look.color, "opacity": look.opacity, "pbr": look.pbr}),
+                );
+            }
+        } else {
+            d.extra.remove("body_colour");
+        }
     }
     enter
 }
