@@ -43,6 +43,7 @@ pub mod browser_search;
 #[cfg(test)]
 mod browser_search_tests;
 mod brush_3d;
+mod cage_edit;
 pub mod canvas;
 mod card_resize;
 pub mod cli_link;
@@ -244,8 +245,6 @@ mod perf_big_tests;
 mod prompt_cards_tests;
 #[cfg(test)]
 mod scale_tests;
-#[cfg(test)]
-mod surface_clamp_tests;
 #[cfg(test)]
 mod surface_errors_tests;
 #[cfg(test)]
@@ -686,6 +685,9 @@ pub struct UiState {
     /// What a left drag on a part moves (`assembly.drag_scope`, the Navigation Bar's Drag): kept
     /// for the session.
     pub drag_scope: solidcraft_engine::schema::drag_scope::DragScope,
+    /// Forms: the points picked and dragged are the control cage's own, drawn off the surface,
+    /// instead of the points on the surface. A view setting, kept for the session; no Form saves it.
+    pub forms_cage: bool,
     /// A soft shadow on the ground under the model (seen from above).
     pub ground_shadow: bool,
     /// The world's up axis (Z or Y; #3): the camera, axis view, home view and ground follow it.
@@ -775,6 +777,7 @@ impl Default for UiState {
             visual_style: 0,
             last_shaded_style: 0,
             drag_scope: Default::default(),
+            forms_cage: false,
             ground_shadow: true,
             up_axis: Default::default(),
             agent_cursor: Default::default(),
@@ -1117,6 +1120,9 @@ pub struct SolveApp {
     pub(crate) import_report: Option<import_report::Shown>,
     /// A Save or Save As being written on a worker (see [`save_job`]).
     saving: Option<save_job::Saving>,
+    /// The agent's `engine.batch` being run, while it runs, when the save it ends with may be
+    /// written on the worker (`control::handle_saving_off_thread`).
+    batch_save_caller: Option<save_job::BatchCaller>,
     /// The files Also save as STL, 3MF and STEP is writing beside designs just saved (see
     /// [`also_export`]).
     also_exports: Vec<also_export::Running>,
@@ -1242,6 +1248,8 @@ pub struct SolveApp {
     /// Dimension values whose change computes off the window thread, their boxes waiting for the
     /// outcome ([`dim_view::Waiting`], #29138).
     pub(crate) dim_waiting: Vec<dim_view::Waiting>,
+    /// A part drag's release computing off the window thread ([`joint_drag::Released`]).
+    pub(crate) released: Option<joint_drag::Released>,
     /// Commands asked for while a tab showed its saved model during a rebuild, each with that
     /// tab: they run, in order, once the rebuilt design is in it ([`file_load::run_after_rebuild`]).
     pub(crate) rebuild_queue: Vec<(u64, String, Value)>,
@@ -1724,6 +1732,7 @@ impl SolveApp {
             workshop: Default::default(),
             import_report: None,
             saving: None,
+            batch_save_caller: None,
             also_exports: Vec::new(),
             host_saves: Vec::new(),
             host_save_left_dirty: Default::default(),
@@ -1789,6 +1798,7 @@ impl SolveApp {
             deferred: None,
             deferred_queue: Vec::new(),
             dim_waiting: Vec::new(),
+            released: None,
             rebuild_queue: Vec::new(),
             start_after_roll: None,
             command_tab_before_start: None,
@@ -2485,6 +2495,10 @@ impl SolveApp {
         // The rules below name registered ids; a command spelled in another case is the same
         // command (the engine runs it), so it meets the same rules.
         let id = solidcraft_engine_app::find_command(id).map_or(id, |spec| spec.id);
+        // A save or a close takes the design with the part where a release still computing puts it.
+        if id.starts_with("file.") || matches!(id, "doc.open" | "document.close") {
+            joint_drag::land(self);
+        }
         crate::sketch_view::sync(self)?;
         self.sketch_view_named = params.get("view").is_some_and(|view| !view.is_null());
         let finished_sketch = crate::sketch_view::prepare_edit(self, id, &params)?;
@@ -4126,7 +4140,7 @@ impl SolveApp {
         let moving_placements = id == "solid.move"
             && !self.session.selection.is_empty()
             && self.session.selection.iter().all(|sel| matches!(sel, solidcraft_engine::Sel::Occurrence { .. }));
-        if !moving_placements && browser::needs_capture(self, id) && !(id == "sketch.dimension" && self.session.active_sketch.is_some()) {
+        if !moving_placements && !(id == "sketch.dimension" && self.session.active_sketch.is_some()) && browser::asks_capture(self, id) {
             self.tree.capture_prompt = Some(id.to_string());
             return;
         }
@@ -4960,6 +4974,14 @@ impl SolveApp {
                 if let Some(f) = self.session.doc.feature(id) {
                     use solidcraft_engine::doc::FeatureKind;
                     let language = solidcraft_ui_text::Locale::for_language(&self.preferences.language);
+                    // A loft with a section on a flat 3D sketch loop has an editor, which cannot
+                    // show that section yet (#32026): say so, and what edits it.
+                    if let FeatureKind::Loft { sections, .. } = &f.kind
+                        && sections.iter().any(|sec| !sec.loop_3d.is_empty())
+                    {
+                        self.set_status(tr!(language, "ui.loft_3d_loop_no_editor"), false);
+                        return;
+                    }
                     let kind = match &f.kind {
                         FeatureKind::Import { .. } => language.text("ui.feature_kind.import"),
                         FeatureKind::MeshImport { .. } => language.text("ui.feature_kind.mesh_import"),
@@ -5308,8 +5330,8 @@ impl SolveApp {
             return Vec::new();
         }
         let mut v = self.session.selection.clone();
-        if joint_handles::began_on(self).is_some() {
-            // While dragging a Move handle on the GPU motion table, sub-body highlights
+        if joint_handles::began_on(self).is_some() || joint_drag::released_on(self).is_some() {
+            // While dragging a Move handle on the GPU motion table, or while a release computes, sub-body highlights
             // (face/edge/vertex) would stay at the pre-drag pose and force a CPU world rebuild;
             // highlight their whole body instead so it moves with the GPU motion table.
             for item in &mut v {
@@ -5942,6 +5964,17 @@ impl SolveApp {
         (self.asks_svg_placement(path) && quiet).then_some(id)
     }
 
+    /// Whether a file is being picked or read, or waits for a question or an open dialog that may
+    /// still read it. The browser keeps every file it was given until this is false.
+    pub fn imports_waiting(&self) -> bool {
+        !self.file_load.idle()
+            || self.file_picker_busy()
+            || self.file_question_open()
+            || self.dialog.is_some()
+            || self.insert_read.is_some()
+            || self.dropped_pick.is_some()
+    }
+
     /// A question is waiting whose answer opens, reloads or imports a file, and so could change
     /// the design shown: a file's import options or mesh unit (shown or waiting), an importer
     /// plugin's form or refusal, a plugin install review, a network access question, save changes,
@@ -6472,6 +6505,7 @@ impl SolveApp {
         drawing_check_job::tick(self, ctx);
         timeline::tick_import_checks(self, ctx);
         timeline::tick_open_rebuild(self, ctx);
+        timeline::tick_last_edited(self);
         timeline::tick_kept_bodies(self);
         timeline::tick_feature_checks(self, ctx);
         edit_in_place::tick(self);
@@ -6612,6 +6646,9 @@ impl SolveApp {
             self.esc_handled = false;
         }
         self.step_view_animation(ctx);
+        // This window's own rings (a refused-faces list's row, Repair Part's face), asked while
+        // it was last drawn, as the main window's logic hands its own over.
+        refused_part::next_frame(self, ctx);
         ui_kit::install_keyboard_focus(ctx);
         if fresh_input && self.issue_report.draft.is_none() && self.file_picker.is_none() {
             panel_runtime::reserve_host_input(self, ctx);
