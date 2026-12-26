@@ -61,11 +61,11 @@ macro_rules! navigation_preferences {
             /// Maya Alt+right drag uses horizontal motion; off restores the former vertical zoom.
             maya_horizontal_zoom: bool = true, PAGE_NAVIGATION => check_id("nav.zoom_drag_horizontal.label");
             /// What a middle-button double-click in the view does: `home`, `fit` or `off`.
-            middle_double_click: String = "home".into(), PAGE_NAVIGATION;
+            middle_double_click: String = "fit".into(), PAGE_NAVIGATION;
             /// Mouse gestures: a ring of tools on the right button.
             mouse_gestures: crate::mouse_gesture::Config = Default::default(), PAGE_NAVIGATION;
             /// Mouse mapping: `fusion`, `solidworks` or `inventor`.
-            nav: String = "fusion".into(), PAGE_NAVIGATION;
+            nav: String = "solidworks".into(), PAGE_NAVIGATION;
             /// What dragging a mouse button does when the user has chosen it, by button (`left`, `middle`,
             /// `right`, `extra1`, `extra2`): `orbit`, `pan`, `zoom` or `none`, after any keys (`shift+`,
             /// `ctrl+`, `alt+`). A button that is absent follows the mouse mapping. Empty by default.
@@ -127,7 +127,7 @@ macro_rules! navigation_preferences {
             /// Independent tool orders for the model and sketch context rings.
             radial_tools: crate::radial_context::Config = Default::default(), PAGE_NAVIGATION;
             /// Off: a right drag that the mouse mapping would orbit leaves the camera alone (#6492).
-            right_drag_orbits: bool = true, PAGE_NAVIGATION => check_tr("nav.right_drag_orbits.label");
+            right_drag_orbits: bool = false, PAGE_NAVIGATION => check_tr("nav.right_drag_orbits.label");
             /// A key that, held when a mouse orbit drag starts, makes that drag roll the view about
             /// the line of sight through the orbit point instead, as far as the pointer goes around
             /// that point, like a dial (#22691). `none` (default), `alt` or `ctrl`; while it is the same
