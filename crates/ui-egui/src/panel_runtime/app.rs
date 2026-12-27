@@ -1849,7 +1849,7 @@ impl crate::SolveApp {
                 Vec::new()
             } else {
                 self.shell.left_toolbar = None;
-                let cards = crate::toolbar::shell_cards(self, placement);
+                let cards = crate::toolbar::fitted_shell_cards(self, ui.ctx(), crate::toolbar::shell_cards(self, placement));
                 placement.min.y = cards.bottom.min(placement.bottom()).max(placement.top());
                 vec![cards.workspace, cards.ribbon]
             }

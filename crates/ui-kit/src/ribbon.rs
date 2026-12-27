@@ -666,6 +666,8 @@ pub struct Out {
     pub menu_picked: Vec<crate::Item>,
     /// Shared overflow responses retained for host drag payloads and action anchors.
     pub menu_rows: Vec<(crate::Item, egui::Response)>,
+    /// The x the drawn groups end at (past the last group's gap), whatever `rect` gave.
+    pub end_x: f32,
 }
 
 /// The dropdown chevron every ribbon menu shares.
@@ -762,7 +764,10 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, more_items: &mut dyn FnMut
         h.trimmed_count,
         plans.iter().zip(&sizes).filter(|(p, s)| p.fit == Fit::Buttons && p.shown < s.buttons.len()).count() as f64,
     );
-    let mut out = Out { actions: Vec::new(), groups: Vec::new(), buttons: Vec::new(), menu_picked: Vec::new(), menu_rows: Vec::new() };
+    let mut out = Out { actions: Vec::new(), groups: Vec::new(), buttons: Vec::new(), menu_picked: Vec::new(), menu_rows: Vec::new(), end_x: px };
+    // The card's own right border closes the last group; a trailing group separator would sit
+    // beside it as a stray double line.
+    let last_drawn = plans.iter().rposition(|p| p.fit != Fit::More);
     let mut overflow = Vec::new();
     let accent = row.accent;
     for (gi, (group, plan)) in row.groups.iter().zip(plans).enumerate() {
@@ -1054,9 +1059,12 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, more_items: &mut dyn FnMut
             previewed: hidden_reveal.is_some_and(|r| r.preview),
         });
         px += width;
-        painter.line_segment([pos2(px, top + 4.0), pos2(px, top + group_height - 3.0)], t.tertiary_border(t.border));
+        if Some(gi) != last_drawn {
+            painter.line_segment([pos2(px, top + 4.0), pos2(px, top + group_height - 3.0)], t.tertiary_border(t.border));
+        }
         px += PANEL_GAP;
     }
+    out.end_x = px;
     if !overflow.is_empty() {
         let at = Rect::from_min_size(pos2(px.min(right - exit_width - 40.0), top + 4.0), vec2(38.0, button_height));
         ui.scope_builder(egui::UiBuilder::new().max_rect(at), |ui| {
@@ -1259,7 +1267,7 @@ fn show_vertical_content(
     let accent = row.accent;
     solidcraft_ui_registry::publish_count(h.collapsed_count, plans.iter().filter(|p| p.fit == Fit::Collapsed).count() as f64);
     solidcraft_ui_registry::publish_count(h.more_count, plans.iter().filter(|p| p.fit == Fit::More).count() as f64);
-    let mut out = Out { actions: Vec::new(), groups: Vec::new(), buttons: Vec::new(), menu_picked: Vec::new(), menu_rows: Vec::new() };
+    let mut out = Out { actions: Vec::new(), groups: Vec::new(), buttons: Vec::new(), menu_picked: Vec::new(), menu_rows: Vec::new(), end_x: rect.right() };
     let mut overflow = Vec::new();
     let exit_to_bottom = plans.iter().any(|p| p.fit == Fit::More);
     let slot_x = right - 2.0 - button_height;
@@ -1710,7 +1718,7 @@ pub fn tabs_vertical(ui: &mut egui::Ui, row_data: &Tabs, col: Rect) -> TabsOut {
     } else {
         t.secondary_line(ui.painter(), [col.right_top() - vec2(0.5, 0.0), col.right_bottom() - vec2(0.5, 0.0)], t.toolbar.lerp_to_gamma(t.border, 0.5));
     }
-    TabsOut { actions, search: Rect::NOTHING }
+    TabsOut { actions, search: Rect::NOTHING, need_width: 0.0 }
 }
 
 /// The tab row's height.
@@ -1792,6 +1800,8 @@ pub enum TabAction {
 pub struct TabsOut {
     pub actions: Vec<TabAction>,
     pub search: Rect,
+    /// Width the tab row needs to show every tab and the full search field without scrolling.
+    pub need_width: f32,
 }
 
 /// How one tab is painted: its fill, its label colour and an outline (`Color32::TRANSPARENT` for
@@ -1846,6 +1856,11 @@ pub fn tabs(ui: &mut egui::Ui, row_data: &Tabs, row: Rect) -> TabsOut {
     let buttons_width = if row_data.buttons.is_empty() { 0.0 } else { button_widths.iter().sum::<f32>() + 2.0 * t.space_2 };
     // The field gives its room to the tabs, down to its magnifier, when they would scroll.
     let tab_room = row.width() - 2.0 * inset - row_data.search_width - 6.0 - buttons_width;
+    let need_width = if row_data.search_width > 0.0 {
+        2.0 * inset + tabs_width + 6.0 + row_data.search_width + buttons_width
+    } else {
+        2.0 * inset + tabs_width
+    };
     let search_width = if row_data.fold_search && row_data.search_width > 0.0 && tabs_width > tab_room {
         crate::CommandSearch::compact_width(TAB_ROW_HEIGHT - 2.0 * inset).min(row_data.search_width)
     } else {
@@ -1951,7 +1966,7 @@ pub fn tabs(ui: &mut egui::Ui, row_data: &Tabs, row: Rect) -> TabsOut {
             t.toolbar.lerp_to_gamma(t.border, 0.5),
         );
     }
-    TabsOut { actions, search }
+    TabsOut { actions, search, need_width }
 }
 
 /// A command being dragged: off a button or cell of the row, or out of a menu.
