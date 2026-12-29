@@ -8862,6 +8862,9 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     // In a window too low for the card to show a field between its header and OK, it starts higher.
     let low = ctx.content_rect().height() < crate::small_window::FULL_LAYOUT.y;
     let roof = ctx.content_rect().top() + crate::app_bar::HEIGHT;
+    // The weld editor is tall and its fitted top bar leaves the right side free: it may be dragged
+    // up over the top toolbar, as high as the app bar, instead of being held below the bar.
+    let drag_bounds = if matches!(d.kind, Kind::Weld(_)) { drag_bounds.with_min_y(drag_bounds.top().min(roof)) } else { drag_bounds };
     let raised = low.then(|| {
         // The card ends above a history docked under it, as `height_bottom` below holds it.
         let right = side.anchor_x(placement);
