@@ -5,6 +5,8 @@ until the next upstream release (0.24.0a, then 0.24.0b…). APKs:
 [releases](https://github.com/deveshrai/Solidcraft-Android-Port/releases). What is still wrong or
 missing: [android-known-issues.md](android-known-issues.md).
 
+- [0.76.0a](#0760a): upstream 0.76.0 (large designs show at once, Thicken with a changing wall, a 3D printing allowance for Hole, many modelling fixes); keep a copy of a design before you save it in this version
+- [0.75.0a](#0750a): upstream 0.75.0 (Press Pull moves a whole face, centre lines in drawings, packed STEP files, faster STEP import, many modelling fixes); keep a copy of a design before you save it in this version
 - [0.74.0a](#0740a): upstream 0.73.0 and 0.74.0 (Inset Surface, Section Analysis that follows a face, large designs open and save faster, many modelling fixes); keep a copy of a design before you save it in this version
 - [0.72.1a](#0721a): upstream 0.72.0 and 0.72.1 (3D Blend Curve, tangent Draft, many modelling fixes); letting go of a dragged part no longer freezes the app ([#26](https://github.com/deveshrai/Solidcraft-Android-Port/issues/26)); keep a copy of a design before you save it in this version
 - [0.71.0a](#0710a): upstream 0.70.0 and 0.71.0 (a new look for the 3D view, T-spline surfaces, Full Round fillets, custom thread sizes); keep a copy of a design before you save it in this version
@@ -44,6 +46,108 @@ missing: [android-known-issues.md](android-known-issues.md).
 - [0.23.0a](#0230a): gears, upstream 0.23.0
 - [0.22.0a](#0220a): helical B-rep threads, upstream 0.22.0
 - [0.21.0a](#0210a): the first lettered release, upstream 0.21.0
+
+## 0.76.0a
+
+**Before you update: keep a copy of a design before you save it in 0.76.0a.** The design format is
+now 105 (0.75.0a wrote 104): an earlier release warns when it opens the newer file, and something
+may be missing.
+
+**If an AI assistant works in the app (the MCP server), save your own work first.** An assistant that
+starts a new design can replace the one in front, with its unsaved changes
+([#42238](https://github.com/tangency-labs/solidcraft/issues/42238)). Ask it to use a new tab. The
+other two problems listed for 0.75.0a, a change that lands in the wrong design and a design that saves
+over another one's file, are fixed.
+
+Some tools can still give a wrong part without a warning: **check the volume, or look at a section,**
+after
+
+- a **Shell** of a body that holds several solids or a closed hollow, or with Outside or Both sides
+  beside a round;
+- **Offset Face** or **Transform Face** on a face beside a fillet or chamfer: move the face first, then
+  make the fillet or chamfer;
+- a **Fillet** at the foot of a low step or wall, with a radius larger than the flat beside it.
+
+The full list is upstream's **Known problems** for
+[0.76.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.76.0).
+
+**Works differently now:**
+
+- **Offset Face, Transform Face and Replace Face** refuse to move a face beside a fillet that rests on
+  an edge. Before, the fillet could stay behind and the part was wrong. A few of these moves came out
+  right in 0.75.0 and are refused too: move the face first, then make the fillet. Saved designs open as
+  you saved them.
+- **Fillet and Chamfer** at the foot of a step with a rounded top can be refused when they are larger
+  than the flat part of the wall and a hole, slot, rib or pin is in the way.
+- **Split Body**: the largest piece keeps the body's name.
+- **Circular Pattern** refuses an angle that stacks every copy on the original.
+
+**On Android:** nothing new of the port's own. It was tested on the emulator and, after the release, on a
+Samsung foldable ([the test](android-0760a-test.md)).
+
+**Upstream 0.76.0**, the parts you will notice most:
+
+- **Large designs** show at once, as saved, while the rest is worked out, and dragging a part of a large
+  assembly no longer freezes the window.
+- **Thicken:** the wall of a flat sheet can get steadily thicker from one point to another.
+- **Hole:** an allowance for 3D printing on top of a standard size.
+- **Move/Copy:** turn about an axis until one edge points like another.
+- **Drawings:** a section can show its cut face alone.
+- **Interference** remembers what you decided about each clash.
+- **Sketch:** groups can hold patterns.
+- **Files:** STEP and IGES export can include the curves of sketches, and files with spline surfaces
+  are read several times faster (upstream's figures).
+- **Fixed:** many wrong or refused parts in Shell, Fillet, Chamfer, Combine and other tools.
+
+## 0.75.0a
+
+**Before you update: keep a copy of a design before you save it in 0.75.0a.** The design format is
+now 104 (0.74.0a wrote 103): an earlier release warns when it opens the newer file, and something
+may be missing.
+
+**If an AI assistant works in the app (the MCP server), save your own work first.** These are
+upstream's, and can lose unsaved changes:
+
+- An assistant that starts a new design can replace the one in front, with its unsaved changes
+  ([#42238](https://github.com/tangency-labs/solidcraft/issues/42238)). Ask it to use a new tab.
+- Its change can land in the wrong design when you open a file or switch tabs meanwhile, with
+  **Wait for files to open** or **Show the agent's pointer** on. Both are off by default: leave them
+  off ([#42338](https://github.com/tangency-labs/solidcraft/issues/42338)).
+- Don't let it revert a design while you work in another one: your unsaved changes there can be lost.
+- After it goes back to a checkpoint, or its batch fails, your design can come back with another
+  design's file, and Save then writes over that file. Check the file name, and use Save As
+  ([#42257](https://github.com/tangency-labs/solidcraft/issues/42257)).
+
+Some tools can still give a wrong part without a warning: **check the volume, or look at a section,**
+after a Shell with Outside or Both sides (Inside is safer, but not when one body holds solids that
+touch), a Fillet or Chamfer at the foot of a step or boss, and an Offset Face beside a rounded
+corner. The full list is upstream's **Known problems** for
+[0.75.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.75.0).
+
+**Works differently now:**
+
+- **Press Pull** on a flat face moves the whole face, starting at 2 mm, and the faces beside it
+  follow. For straight walls on the outline, use Extrude.
+- **Stitch** refuses two solids that overlap: use Combine with Join.
+- **A new drawing** has a smaller title block; the old one is in Preferences.
+- **Thicken in Forms** measures the wall on the surface, also on curved sheets.
+
+**On Android:** nothing new to see. The app was tested again on the emulator and, after the release,
+on a Samsung foldable ([the test](android-0750a-test.md)).
+
+**Upstream 0.75.0.** The highlights:
+
+- **New modelling tools:** Rib and Web round their roots; a loft along guide rails runs on smoothly
+  from its ends; Weld in Forms joins rim points within a distance.
+- **New in the view and the history:** Look At faces a section squarely; steps for dragging the
+  Move/Copy handles; folders in the history from the right-click menu.
+- **Sketches:** a new text starts with the last font and height, and Fix takes a selection box.
+- **Drawings:** centre lines between edges and along a cylinder's axis, and dimensions to them.
+- **Files:** packed STEP files (`.stpZ`, `.step.gz`) open.
+- **Themes:** Cadmium Dark and Cadmium Light.
+- **Faster:** a large solid from a STEP file comes in up to 4 times faster, and a design with large
+  solids opens about 20% faster with a third less memory (upstream's figures).
+- **Fixed:** many wrong or refused parts in Shell, Fillet, Thicken and other tools.
 
 ## 0.74.0a
 
