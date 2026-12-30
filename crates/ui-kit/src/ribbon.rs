@@ -1192,12 +1192,7 @@ fn gallery_cell_vertical(at: Pos2, index: usize, small_icons: bool) -> Rect {
 /// groups follow one another down `rect`, buttons stack inside a group, and each group's label
 /// is a narrow column beside its buttons. The same fitting, overflow, drag, split and reveal
 /// logic as [`show`] drives it.
-pub fn show_vertical(
-    ui: &mut egui::Ui,
-    row: &Row,
-    rect: Rect,
-    more_items: &mut dyn FnMut(usize) -> Option<Vec<crate::Item>>,
-) -> Out {
+pub fn show_vertical(ui: &mut egui::Ui, row: &Row, rect: Rect, more_items: &mut dyn FnMut(usize) -> Option<Vec<crate::Item>>) -> Out {
     let labels = row.labels;
     let sizes: Vec<PanelSize> = row
         .groups
@@ -1267,7 +1262,8 @@ fn show_vertical_content(
     let accent = row.accent;
     solidcraft_ui_registry::publish_count(h.collapsed_count, plans.iter().filter(|p| p.fit == Fit::Collapsed).count() as f64);
     solidcraft_ui_registry::publish_count(h.more_count, plans.iter().filter(|p| p.fit == Fit::More).count() as f64);
-    let mut out = Out { actions: Vec::new(), groups: Vec::new(), buttons: Vec::new(), menu_picked: Vec::new(), menu_rows: Vec::new(), end_x: rect.right() };
+    let mut out =
+        Out { actions: Vec::new(), groups: Vec::new(), buttons: Vec::new(), menu_picked: Vec::new(), menu_rows: Vec::new(), end_x: rect.right() };
     let mut overflow = Vec::new();
     let exit_to_bottom = plans.iter().any(|p| p.fit == Fit::More);
     let slot_x = right - 2.0 - button_height;
@@ -1396,7 +1392,10 @@ fn show_vertical_content(
                 });
             } else if let (Some(s), Some(split_id)) = (b.split, split_id) {
                 let ar = if labels {
-                    Rect::from_min_max(pos2(whole.left(), (br.bottom() + 1.0).min(whole.bottom())), pos2(whole.right(), (whole.top() + 49.0).min(whole.bottom())))
+                    Rect::from_min_max(
+                        pos2(whole.left(), (br.bottom() + 1.0).min(whole.bottom())),
+                        pos2(whole.right(), (whole.top() + 49.0).min(whole.bottom())),
+                    )
                 } else {
                     Rect::from_min_max(pos2(br.right() + 1.0, whole.top()), whole.right_bottom())
                 };
@@ -1716,7 +1715,11 @@ pub fn tabs_vertical(ui: &mut egui::Ui, row_data: &Tabs, col: Rect) -> TabsOut {
     if let Some(color) = row_data.underline {
         ui.painter().line_segment([col.right_top() - vec2(1.0, 0.0), col.right_bottom() - vec2(1.0, 0.0)], Stroke::new(2.0, color));
     } else {
-        t.secondary_line(ui.painter(), [col.right_top() - vec2(0.5, 0.0), col.right_bottom() - vec2(0.5, 0.0)], t.toolbar.lerp_to_gamma(t.border, 0.5));
+        t.secondary_line(
+            ui.painter(),
+            [col.right_top() - vec2(0.5, 0.0), col.right_bottom() - vec2(0.5, 0.0)],
+            t.toolbar.lerp_to_gamma(t.border, 0.5),
+        );
     }
     TabsOut { actions, search: Rect::NOTHING, need_width: 0.0 }
 }
@@ -1856,11 +1859,8 @@ pub fn tabs(ui: &mut egui::Ui, row_data: &Tabs, row: Rect) -> TabsOut {
     let buttons_width = if row_data.buttons.is_empty() { 0.0 } else { button_widths.iter().sum::<f32>() + 2.0 * t.space_2 };
     // The field gives its room to the tabs, down to its magnifier, when they would scroll.
     let tab_room = row.width() - 2.0 * inset - row_data.search_width - 6.0 - buttons_width;
-    let need_width = if row_data.search_width > 0.0 {
-        2.0 * inset + tabs_width + 6.0 + row_data.search_width + buttons_width
-    } else {
-        2.0 * inset + tabs_width
-    };
+    let need_width =
+        if row_data.search_width > 0.0 { 2.0 * inset + tabs_width + 6.0 + row_data.search_width + buttons_width } else { 2.0 * inset + tabs_width };
     let search_width = if row_data.fold_search && row_data.search_width > 0.0 && tabs_width > tab_room {
         crate::CommandSearch::compact_width(TAB_ROW_HEIGHT - 2.0 * inset).min(row_data.search_width)
     } else {
@@ -1980,7 +1980,15 @@ pub fn dragging(ctx: &egui::Context) -> bool {
 /// A row button's or cell's part in dragging: once its press has moved [`REORDER_START`] it starts
 /// a drag, shows where a command dragged over a button (`marker`: its rect) goes, and takes one
 /// dropped on it.
-fn drag_onto(painter: &egui::Painter, resp: &egui::Response, id: &str, marker: Option<Rect>, group: usize, actions: &mut Vec<Action>, vertical: bool) {
+fn drag_onto(
+    painter: &egui::Painter,
+    resp: &egui::Response,
+    id: &str,
+    marker: Option<Rect>,
+    group: usize,
+    actions: &mut Vec<Action>,
+    vertical: bool,
+) {
     if resp.dragged() && !dragging(&resp.ctx) && resp.total_drag_delta().is_some_and(|d| d.length() >= REORDER_START) {
         // Not `dnd_set_drag_payload`, which only takes it on the frame egui starts the drag: this
         // one starts later, once the press has moved far enough.

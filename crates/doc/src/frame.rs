@@ -822,9 +822,8 @@ impl Profile {
         let f = self.filled();
         match f {
             Profile::Aluminum { ref size } => {
-                let s = crate::frame_aluminum::find(size).ok_or_else(|| {
-                    invalid(format!("unknown aluminium size `{size}` (frame.profile.list lists the sizes)"))
-                })?;
+                let s = crate::frame_aluminum::find(size)
+                    .ok_or_else(|| invalid(format!("unknown aluminium size `{size}` (frame.profile.list lists the sizes)")))?;
                 Ok(crate::frame_aluminum::region(s))
             }
             Profile::Bar { width, height, corner_radius } => {

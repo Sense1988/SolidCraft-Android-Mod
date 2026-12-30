@@ -721,7 +721,8 @@ struct Here<'a> {
 /// History lists it (`history_rows`, without reference rows); otherwise in creation order.
 fn history_plan(app: &SolveApp, indices: &[usize], marker: usize) -> HistoryRows {
     let doc = &app.session.doc;
-    let features: Vec<HistoryFeature> = indices.iter().filter_map(|index| doc.features.get(*index)).map(|f| HistoryFeature::of(f, doc.face_profile_sketch(f.id))).collect();
+    let features: Vec<HistoryFeature> =
+        indices.iter().filter_map(|index| doc.features.get(*index)).map(|f| HistoryFeature::of(f, doc.face_profile_sketch(f.id))).collect();
     if !crate::timeline_left::nests(app) {
         return HistoryRows::in_order(features.iter().map(|feature| (feature.id, feature.sketch)));
     }

@@ -199,12 +199,7 @@ fn apply_body_name(app: &SolveApp, d: &Dialog, cmds: &mut [(String, Value)]) {
     let mut name = typed_body_name(d).filter(|_| apply);
     name = name.filter(|name| names.first().is_none_or(|shown| shown.trim() != *name));
     let others = other_body_names(names, requests);
-    let mode = d
-        .extra
-        .get("body_type")
-        .and_then(Value::as_str)
-        .filter(|m| matches!(*m, "acrylic" | "aluminum" | "wood"))
-        .filter(|_| apply);
+    let mode = d.extra.get("body_type").and_then(Value::as_str).filter(|m| matches!(*m, "acrylic" | "aluminum" | "wood")).filter(|_| apply);
     let colour = d.extra.get("body_colour").filter(|_| apply);
     for (i, (cmd, params)) in cmds.iter_mut().enumerate() {
         let target = if cmd == "timeline.redefine" { params.get_mut("params") } else { Some(params) };

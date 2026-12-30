@@ -1861,18 +1861,16 @@ fn body_type_row(app: &mut SolveApp, d: &mut Dialog, host: &mut impl ToolBody) -
         solidcraft_ui_text::tr_by_id("ui.body_name_aluminum"),
         solidcraft_ui_text::tr_by_id("ui.body_name_wood"),
     ];
-    let face_body = d.inputs.first().and_then(|inp| inp.items.iter().find_map(|sel| match sel {
-        Sel::Face { body, .. } => Some(body.as_str()),
-        _ => None,
-    }));
+    let face_body = d.inputs.first().and_then(|inp| {
+        inp.items.iter().find_map(|sel| match sel {
+            Sel::Face { body, .. } => Some(body.as_str()),
+            _ => None,
+        })
+    });
     let on_face = face_body.is_some();
     let stored = d.extra.get("body_type").and_then(Value::as_str).unwrap_or("");
     let initial = MODES.iter().position(|m| *m == stored).unwrap_or(MODES.len());
-    let mut selected = if on_face {
-        body_type_of(app, face_body.unwrap_or("")).unwrap_or(MODES.len())
-    } else {
-        initial
-    };
+    let mut selected = if on_face { body_type_of(app, face_body.unwrap_or("")).unwrap_or(MODES.len()) } else { initial };
     let enter = render(host, [Field::choice("body_type", "ui.body_type", &mut selected, &labels).enabled(!on_face)]);
     if !on_face && selected != initial {
         d.extra.remove("body_type");
@@ -1890,10 +1888,7 @@ fn body_type_row(app: &mut SolveApp, d: &mut Dialog, host: &mut impl ToolBody) -
         "wood" => "Wood",
         _ => return enter,
     };
-    let looks: Vec<_> = crate::dialogs_appearance::library(app)
-        .into_iter()
-        .filter(|l| l.category.eq_ignore_ascii_case(category))
-        .collect();
+    let looks: Vec<_> = crate::dialogs_appearance::library(app).into_iter().filter(|l| l.category.eq_ignore_ascii_case(category)).collect();
     let chosen = d.extra.get("body_colour").and_then(Value::as_str).map(str::to_string);
     let mut chosen_key = chosen.clone();
     let mut dragged = None;
@@ -1915,10 +1910,7 @@ fn body_type_row(app: &mut SolveApp, d: &mut Dialog, host: &mut impl ToolBody) -
     if chosen_key != chosen {
         if let Some(name) = chosen_key {
             if let Some(look) = looks.iter().find(|l| l.name == name) {
-                d.extra.insert(
-                    "body_colour".into(),
-                    json!({"name": look.name, "color": look.color, "opacity": look.opacity, "pbr": look.pbr}),
-                );
+                d.extra.insert("body_colour".into(), json!({"name": look.name, "color": look.color, "opacity": look.opacity, "pbr": look.pbr}));
             }
         } else {
             d.extra.remove("body_colour");

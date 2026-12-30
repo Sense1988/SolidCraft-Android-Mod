@@ -130,9 +130,7 @@ static OUTER_P1515_1_0mm: &[Bulge] = &[
 
 static VOIDS_P1515_1_0mm: &[&[Bulge]] = &[];
 
-static HOLES_P1515_1_0mm: &[Hole] = &[
-    Hole { x: 0.0, y: 0.0, r: 2.5 },
-];
+static HOLES_P1515_1_0mm: &[Hole] = &[Hole { x: 0.0, y: 0.0, r: 2.5 }];
 
 static OUTER_P2020_1_5mm: &[Bulge] = &[
     Bulge { x1: -8.5, y1: 10.0, x2: -10.0, y2: 8.5, b: 0.4142 },
@@ -195,9 +193,7 @@ static OUTER_P2020_1_5mm: &[Bulge] = &[
 
 static VOIDS_P2020_1_5mm: &[&[Bulge]] = &[];
 
-static HOLES_P2020_1_5mm: &[Hole] = &[
-    Hole { x: 0.0, y: 0.0, r: 2.5 },
-];
+static HOLES_P2020_1_5mm: &[Hole] = &[Hole { x: 0.0, y: 0.0, r: 2.5 }];
 
 static OUTER_P3030_1_8mm: &[Bulge] = &[
     Bulge { x1: -8.4, y1: -13.2, x2: -8.4, y2: -9.6728, b: 0.0 },
@@ -310,16 +306,9 @@ static VOID_P3030_1_8mm_3: &[Bulge] = &[
     Bulge { x1: -9.7, y1: 12.7, x2: -10.7, y2: 13.7, b: 0.4142 },
 ];
 
-static VOIDS_P3030_1_8mm: &[&[Bulge]] = &[
-    VOID_P3030_1_8mm_0,
-    VOID_P3030_1_8mm_1,
-    VOID_P3030_1_8mm_2,
-    VOID_P3030_1_8mm_3,
-];
+static VOIDS_P3030_1_8mm: &[&[Bulge]] = &[VOID_P3030_1_8mm_0, VOID_P3030_1_8mm_1, VOID_P3030_1_8mm_2, VOID_P3030_1_8mm_3];
 
-static HOLES_P3030_1_8mm: &[Hole] = &[
-    Hole { x: 0.0, y: 0.0, r: 3.4 },
-];
+static HOLES_P3030_1_8mm: &[Hole] = &[Hole { x: 0.0, y: 0.0, r: 3.4 }];
 
 static OUTER_P3030_2_0mm: &[Bulge] = &[
     Bulge { x1: 14.8, y1: -5.1, x2: 14.2, y2: -5.1, b: 0.0 },
@@ -456,16 +445,9 @@ static VOID_P3030_2_0mm_3: &[Bulge] = &[
     Bulge { x1: -10.75, y1: -9.75, x2: -12.65, y2: -9.75, b: 0.0 },
 ];
 
-static VOIDS_P3030_2_0mm: &[&[Bulge]] = &[
-    VOID_P3030_2_0mm_0,
-    VOID_P3030_2_0mm_1,
-    VOID_P3030_2_0mm_2,
-    VOID_P3030_2_0mm_3,
-];
+static VOIDS_P3030_2_0mm: &[&[Bulge]] = &[VOID_P3030_2_0mm_0, VOID_P3030_2_0mm_1, VOID_P3030_2_0mm_2, VOID_P3030_2_0mm_3];
 
-static HOLES_P3030_2_0mm: &[Hole] = &[
-    Hole { x: 0.0, y: 0.0, r: 3.4 },
-];
+static HOLES_P3030_2_0mm: &[Hole] = &[Hole { x: 0.0, y: 0.0, r: 3.4 }];
 
 static OUTER_P3060_1_8mm: &[Bulge] = &[
     Bulge { x1: 23.4, y1: 13.2, x2: 23.4, y2: 9.6728, b: 0.0 },
@@ -629,18 +611,9 @@ static VOID_P3060_1_8mm_4: &[Bulge] = &[
     Bulge { x1: -27.7, y1: -9.7, x2: -28.7, y2: -10.7, b: 0.4142 },
 ];
 
-static VOIDS_P3060_1_8mm: &[&[Bulge]] = &[
-    VOID_P3060_1_8mm_0,
-    VOID_P3060_1_8mm_1,
-    VOID_P3060_1_8mm_2,
-    VOID_P3060_1_8mm_3,
-    VOID_P3060_1_8mm_4,
-];
+static VOIDS_P3060_1_8mm: &[&[Bulge]] = &[VOID_P3060_1_8mm_0, VOID_P3060_1_8mm_1, VOID_P3060_1_8mm_2, VOID_P3060_1_8mm_3, VOID_P3060_1_8mm_4];
 
-static HOLES_P3060_1_8mm: &[Hole] = &[
-    Hole { x: -15.0, y: 0.0, r: 3.4 },
-    Hole { x: 15.0, y: 0.0, r: 3.4 },
-];
+static HOLES_P3060_1_8mm: &[Hole] = &[Hole { x: -15.0, y: 0.0, r: 3.4 }, Hole { x: 15.0, y: 0.0, r: 3.4 }];
 
 static OUTER_P3060_2_2mm: &[Bulge] = &[
     Bulge { x1: -19.4, y1: -14.0, x2: -19.1, y2: -13.7, b: 0.4142 },
@@ -892,18 +865,9 @@ static VOID_P3060_2_2mm_4: &[Bulge] = &[
     Bulge { x1: -28.5, y1: 12.5, x2: -28.5, y2: 10.75, b: 0.0 },
 ];
 
-static VOIDS_P3060_2_2mm: &[&[Bulge]] = &[
-    VOID_P3060_2_2mm_0,
-    VOID_P3060_2_2mm_1,
-    VOID_P3060_2_2mm_2,
-    VOID_P3060_2_2mm_3,
-    VOID_P3060_2_2mm_4,
-];
+static VOIDS_P3060_2_2mm: &[&[Bulge]] = &[VOID_P3060_2_2mm_0, VOID_P3060_2_2mm_1, VOID_P3060_2_2mm_2, VOID_P3060_2_2mm_3, VOID_P3060_2_2mm_4];
 
-static HOLES_P3060_2_2mm: &[Hole] = &[
-    Hole { x: 15.0, y: 0.0, r: 3.4 },
-    Hole { x: -15.0, y: 0.0, r: 3.4 },
-];
+static HOLES_P3060_2_2mm: &[Hole] = &[Hole { x: 15.0, y: 0.0, r: 3.4 }, Hole { x: -15.0, y: 0.0, r: 3.4 }];
 
 static OUTER_P4040_2_2mm: &[Bulge] = &[
     Bulge { x1: 5.55, y1: 20.0, x2: 5.25, y2: 19.7, b: 0.4142 },
@@ -1104,16 +1068,9 @@ static VOID_P4040_2_2mm_3: &[Bulge] = &[
     Bulge { x1: -12.7, y1: -11.7, x2: -17.7, y2: -11.7, b: 0.0 },
 ];
 
-static VOIDS_P4040_2_2mm: &[&[Bulge]] = &[
-    VOID_P4040_2_2mm_0,
-    VOID_P4040_2_2mm_1,
-    VOID_P4040_2_2mm_2,
-    VOID_P4040_2_2mm_3,
-];
+static VOIDS_P4040_2_2mm: &[&[Bulge]] = &[VOID_P4040_2_2mm_0, VOID_P4040_2_2mm_1, VOID_P4040_2_2mm_2, VOID_P4040_2_2mm_3];
 
-static HOLES_P4040_2_2mm: &[Hole] = &[
-    Hole { x: 0.0, y: 0.0, r: 3.4 },
-];
+static HOLES_P4040_2_2mm: &[Hole] = &[Hole { x: 0.0, y: 0.0, r: 3.4 }];
 
 static OUTER_P4060_1_8mm: &[Bulge] = &[
     Bulge { x1: -10.1036, y1: 11.8006, x2: -10.25, y2: 12.1542, b: -0.1989 },
@@ -1356,84 +1313,124 @@ static VOID_P4060_1_8mm_5: &[Bulge] = &[
     Bulge { x1: 10.4, y1: 7.0, x2: 10.4, y2: 5.0, b: 0.0 },
 ];
 
-static VOIDS_P4060_1_8mm: &[&[Bulge]] = &[
-    VOID_P4060_1_8mm_0,
-    VOID_P4060_1_8mm_1,
-    VOID_P4060_1_8mm_2,
-    VOID_P4060_1_8mm_3,
-    VOID_P4060_1_8mm_4,
-    VOID_P4060_1_8mm_5,
-];
+static VOIDS_P4060_1_8mm: &[&[Bulge]] =
+    &[VOID_P4060_1_8mm_0, VOID_P4060_1_8mm_1, VOID_P4060_1_8mm_2, VOID_P4060_1_8mm_3, VOID_P4060_1_8mm_4, VOID_P4060_1_8mm_5];
 
-static HOLES_P4060_1_8mm: &[Hole] = &[
-    Hole { x: 0.0, y: 0.0, r: 3.4 },
-];
+static HOLES_P4060_1_8mm: &[Hole] = &[Hole { x: 0.0, y: 0.0, r: 3.4 }];
 
 /// Every aluminium size the library has, in series order.
 pub static SIZES: &[AluminumSize] = &[
     AluminumSize {
         key: "1515-1.0mm",
         label: "EU 15x15x1",
-        kind: "aluminum_15x15x1", kind_label: "Alu 15x15x1.0",
-        w: 15.0, h: 15.0, wall: 1.0,
-        area: 82.95, mass_per_m: 0.224,
-        outer: OUTER_P1515_1_0mm, voids: VOIDS_P1515_1_0mm, holes: HOLES_P1515_1_0mm,
+        kind: "aluminum_15x15x1",
+        kind_label: "Alu 15x15x1.0",
+        w: 15.0,
+        h: 15.0,
+        wall: 1.0,
+        area: 82.95,
+        mass_per_m: 0.224,
+        outer: OUTER_P1515_1_0mm,
+        voids: VOIDS_P1515_1_0mm,
+        holes: HOLES_P1515_1_0mm,
     },
     AluminumSize {
         key: "2020-1.5mm",
         label: "EU 20x20x1.5",
-        kind: "aluminum_20x20x1.5", kind_label: "Alu 20x20x1.5",
-        w: 20.0, h: 20.0, wall: 1.5,
-        area: 160.28, mass_per_m: 0.4328,
-        outer: OUTER_P2020_1_5mm, voids: VOIDS_P2020_1_5mm, holes: HOLES_P2020_1_5mm,
+        kind: "aluminum_20x20x1.5",
+        kind_label: "Alu 20x20x1.5",
+        w: 20.0,
+        h: 20.0,
+        wall: 1.5,
+        area: 160.28,
+        mass_per_m: 0.4328,
+        outer: OUTER_P2020_1_5mm,
+        voids: VOIDS_P2020_1_5mm,
+        holes: HOLES_P2020_1_5mm,
     },
     AluminumSize {
         key: "3030-1.8mm",
         label: "EU 30x30x1.8",
-        kind: "aluminum_30x30x1.8", kind_label: "Alu 30x30x1.8",
-        w: 30.0, h: 30.0, wall: 1.8,
-        area: 291.44, mass_per_m: 0.7869,
-        outer: OUTER_P3030_1_8mm, voids: VOIDS_P3030_1_8mm, holes: HOLES_P3030_1_8mm,
+        kind: "aluminum_30x30x1.8",
+        kind_label: "Alu 30x30x1.8",
+        w: 30.0,
+        h: 30.0,
+        wall: 1.8,
+        area: 291.44,
+        mass_per_m: 0.7869,
+        outer: OUTER_P3030_1_8mm,
+        voids: VOIDS_P3030_1_8mm,
+        holes: HOLES_P3030_1_8mm,
     },
     AluminumSize {
         key: "3030-2.0mm",
         label: "EU 30x30x2",
-        kind: "aluminum_30x30x2", kind_label: "Alu 30x30x2.0",
-        w: 30.0, h: 30.0, wall: 2.0,
-        area: 317.02, mass_per_m: 0.856,
-        outer: OUTER_P3030_2_0mm, voids: VOIDS_P3030_2_0mm, holes: HOLES_P3030_2_0mm,
+        kind: "aluminum_30x30x2",
+        kind_label: "Alu 30x30x2.0",
+        w: 30.0,
+        h: 30.0,
+        wall: 2.0,
+        area: 317.02,
+        mass_per_m: 0.856,
+        outer: OUTER_P3030_2_0mm,
+        voids: VOIDS_P3030_2_0mm,
+        holes: HOLES_P3030_2_0mm,
     },
     AluminumSize {
         key: "3060-1.8mm",
         label: "EU 60x30x1.8",
-        kind: "aluminum_60x30x1.8", kind_label: "Alu 30x60x1.8",
-        w: 60.0, h: 30.0, wall: 1.8,
-        area: 509.55, mass_per_m: 1.3758,
-        outer: OUTER_P3060_1_8mm, voids: VOIDS_P3060_1_8mm, holes: HOLES_P3060_1_8mm,
+        kind: "aluminum_60x30x1.8",
+        kind_label: "Alu 30x60x1.8",
+        w: 60.0,
+        h: 30.0,
+        wall: 1.8,
+        area: 509.55,
+        mass_per_m: 1.3758,
+        outer: OUTER_P3060_1_8mm,
+        voids: VOIDS_P3060_1_8mm,
+        holes: HOLES_P3060_1_8mm,
     },
     AluminumSize {
         key: "3060-2.2mm",
         label: "EU 60x30x2.2",
-        kind: "aluminum_60x30x2.2", kind_label: "Alu 30x60x2.2",
-        w: 60.0, h: 30.0, wall: 2.2,
-        area: 596.54, mass_per_m: 1.6107,
-        outer: OUTER_P3060_2_2mm, voids: VOIDS_P3060_2_2mm, holes: HOLES_P3060_2_2mm,
+        kind: "aluminum_60x30x2.2",
+        kind_label: "Alu 30x60x2.2",
+        w: 60.0,
+        h: 30.0,
+        wall: 2.2,
+        area: 596.54,
+        mass_per_m: 1.6107,
+        outer: OUTER_P3060_2_2mm,
+        voids: VOIDS_P3060_2_2mm,
+        holes: HOLES_P3060_2_2mm,
     },
     AluminumSize {
         key: "4040-2.2mm",
         label: "EU 40x40x2.2",
-        kind: "aluminum_40x40x2.2", kind_label: "Alu 40x40x2.2",
-        w: 40.0, h: 40.0, wall: 2.2,
-        area: 535.76, mass_per_m: 1.4465,
-        outer: OUTER_P4040_2_2mm, voids: VOIDS_P4040_2_2mm, holes: HOLES_P4040_2_2mm,
+        kind: "aluminum_40x40x2.2",
+        kind_label: "Alu 40x40x2.2",
+        w: 40.0,
+        h: 40.0,
+        wall: 2.2,
+        area: 535.76,
+        mass_per_m: 1.4465,
+        outer: OUTER_P4040_2_2mm,
+        voids: VOIDS_P4040_2_2mm,
+        holes: HOLES_P4040_2_2mm,
     },
     AluminumSize {
         key: "4060-1.8mm",
         label: "EU 60x40x1.8",
-        kind: "aluminum_60x40x1.8", kind_label: "Alu 40x60x1.8",
-        w: 60.0, h: 40.0, wall: 1.8,
-        area: 903.18, mass_per_m: 2.4386,
-        outer: OUTER_P4060_1_8mm, voids: VOIDS_P4060_1_8mm, holes: HOLES_P4060_1_8mm,
+        kind: "aluminum_60x40x1.8",
+        kind_label: "Alu 40x60x1.8",
+        w: 60.0,
+        h: 40.0,
+        wall: 1.8,
+        area: 903.18,
+        mass_per_m: 2.4386,
+        outer: OUTER_P4060_1_8mm,
+        voids: VOIDS_P4060_1_8mm,
+        holes: HOLES_P4060_1_8mm,
     },
 ];
 
@@ -1455,11 +1452,9 @@ pub fn find(name: &str) -> Option<&'static AluminumSize> {
     if numbers.len() < 2 {
         return None;
     }
-    SIZES.iter().find(|s| {
-        (s.w - numbers[0]).abs() <= 1e-9
-            && (s.h - numbers[1]).abs() <= 1e-9
-            && numbers.get(2).is_none_or(|w| (s.wall - w).abs() <= 1e-9)
-    })
+    SIZES
+        .iter()
+        .find(|s| (s.w - numbers[0]).abs() <= 1e-9 && (s.h - numbers[1]).abs() <= 1e-9 && numbers.get(2).is_none_or(|w| (s.wall - w).abs() <= 1e-9))
 }
 
 /// The size's cross-section, the bounding box centred on the origin.

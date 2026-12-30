@@ -13640,7 +13640,6 @@ fn end_plate_mating_hostile_params_never_panic() {
     }
 }
 
-
 /// A Join extrude that lengthens an aluminium T-slot body names it after the length it now has:
 /// `欧标3030-214mm_1#` grown by 200 reads `欧标3030-414mm_1#`.
 #[test]

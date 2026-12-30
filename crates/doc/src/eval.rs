@@ -18574,13 +18574,14 @@ fn apply_traced_with(
         // An Extrude whose stored names are wood-board names names each board by its own
         // dimensions; this also corrects names saved by versions that measured all profiles together.
         let wood_axes = if let FeatureKind::Extrude { sketch, .. } = &f.kind {
-            let wood_name = |n: &str| crate::names::body_family(n).is_some_and(|(prefix, _)| prefix.starts_with("木材") || prefix.starts_with("木板") || prefix.starts_with("有机玻璃"));
+            let wood_name = |n: &str| {
+                crate::names::body_family(n)
+                    .is_some_and(|(prefix, _)| prefix.starts_with("木材") || prefix.starts_with("木板") || prefix.starts_with("有机玻璃"))
+            };
             let primary = f.body_names.first().or_else(|| f.requested_body_names.first()).is_some_and(|n| wood_name(n));
             let defaultish = f.body_names.iter().all(|n| {
                 let n = n.trim();
-                n.is_empty()
-                    || wood_name(n)
-                    || crate::disambiguated_body_name_base(n).is_some_and(wood_name)
+                n.is_empty() || wood_name(n) || crate::disambiguated_body_name_base(n).is_some_and(wood_name)
             });
             (primary && defaultish).then(|| state.sketch(sketch.0).map(|ss| (ss.plane.x, ss.plane.y, ss.plane.normal()))).flatten()
         } else {

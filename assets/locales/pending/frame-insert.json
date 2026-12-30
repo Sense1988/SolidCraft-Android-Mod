@@ -1,0 +1,50 @@
+{
+  "en": {
+    "ui.frame_insert.angle": "Angle",
+    "ui.frame_insert.choose_profile": "Choose a profile",
+    "ui.frame_insert.lock_curves": "Lock Curves",
+    "ui.frame_insert.position_x": "Position X",
+    "ui.frame_insert.position_y": "Position Y",
+    "ui.frame_insert.profile": "Profile"
+  },
+  "ar": {
+    "ui.frame_insert.angle": "Angle",
+    "ui.frame_insert.choose_profile": "Choose a profile",
+    "ui.frame_insert.lock_curves": "Lock Curves",
+    "ui.frame_insert.position_x": "Position X",
+    "ui.frame_insert.position_y": "Position Y",
+    "ui.frame_insert.profile": "Profile"
+  },
+  "he": {
+    "ui.frame_insert.angle": "Angle",
+    "ui.frame_insert.choose_profile": "Choose a profile",
+    "ui.frame_insert.lock_curves": "Lock Curves",
+    "ui.frame_insert.position_x": "Position X",
+    "ui.frame_insert.position_y": "Position Y",
+    "ui.frame_insert.profile": "Profile"
+  },
+  "ja": {
+    "ui.frame_insert.angle": "Angle",
+    "ui.frame_insert.choose_profile": "Choose a profile",
+    "ui.frame_insert.lock_curves": "Lock Curves",
+    "ui.frame_insert.position_x": "Position X",
+    "ui.frame_insert.position_y": "Position Y",
+    "ui.frame_insert.profile": "Profile"
+  },
+  "vi": {
+    "ui.frame_insert.angle": "Angle",
+    "ui.frame_insert.choose_profile": "Choose a profile",
+    "ui.frame_insert.lock_curves": "Lock Curves",
+    "ui.frame_insert.position_x": "Position X",
+    "ui.frame_insert.position_y": "Position Y",
+    "ui.frame_insert.profile": "Profile"
+  },
+  "zh": {
+    "ui.frame_insert.angle": "角度",
+    "ui.frame_insert.choose_profile": "请选择型材",
+    "ui.frame_insert.lock_curves": "锁定曲线",
+    "ui.frame_insert.position_x": "位置 X",
+    "ui.frame_insert.position_y": "位置 Y",
+    "ui.frame_insert.profile": "型材"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "en": {
+    "ui.body_name_acrylic": "Acrylic sheet",
+    "ui.body_name_aluminum": "Aluminum profile",
+    "ui.body_name_wood": "Wood",
+    "ui.body_type": "Body Type"
+  },
+  "en-GB": {
+    "ui.body_name_aluminum": "Aluminium profile"
+  },
+  "ar": {
+    "ui.body_name_acrylic": "Acrylic sheet",
+    "ui.body_name_aluminum": "Aluminum profile",
+    "ui.body_name_wood": "Wood",
+    "ui.body_type": "Body Type"
+  },
+  "he": {
+    "ui.body_name_acrylic": "Acrylic sheet",
+    "ui.body_name_aluminum": "Aluminum profile",
+    "ui.body_name_wood": "Wood",
+    "ui.body_type": "Body Type"
+  },
+  "ja": {
+    "ui.body_name_acrylic": "Acrylic sheet",
+    "ui.body_name_aluminum": "Aluminum profile",
+    "ui.body_name_wood": "Wood",
+    "ui.body_type": "Body Type"
+  },
+  "vi": {
+    "ui.body_name_acrylic": "Acrylic sheet",
+    "ui.body_name_aluminum": "Aluminum profile",
+    "ui.body_name_wood": "Wood",
+    "ui.body_type": "Body Type"
+  },
+  "zh": {
+    "ui.body_name_acrylic": "有机玻璃",
+    "ui.body_name_aluminum": "铝型材",
+    "ui.body_name_wood": "木材",
+    "ui.body_type": "实体类型"
+  }
+}

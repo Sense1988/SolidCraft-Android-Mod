@@ -57,32 +57,27 @@ pub fn start(_: &SolveApp, id: &str) -> Option<(Kind, Vec<SelInput>)> {
 pub fn rows(_: &SolveApp, host: &mut impl ToolBody, m: &mut Insert) -> bool {
     let kinds = frame::profile_kinds();
     let labels: Vec<&str> = kinds.iter().map(|k| k.label).collect();
-    let mut enter = host.show([Field::choice("frame_insert_profile", "Profile", &mut m.kind, &labels)]);
+    let mut enter = host.show([Field::choice("frame_insert_profile", tr!("ui.frame_insert.profile"), &mut m.kind, &labels)]);
     if let (Some(k), Some(values)) = (kinds.get(m.kind), m.dims.get_mut(m.kind)) {
-        let names: Vec<(&str, &str)> = k
-            .required
-            .iter()
-            .map(|n| (*n, ""))
-            .chain(k.optional.iter().map(|n| (*n, "default")))
-            .collect();
+        let names: Vec<(&str, &str)> = k.required.iter().map(|n| (*n, "")).chain(k.optional.iter().map(|n| (*n, "default"))).collect();
         for (i, ((name, hint), v)) in names.iter().zip(values.iter_mut()).enumerate() {
             let id = format!("frame_insert_dim:{}:{i}", k.kind);
             enter |= host.show([Field::expr(&id, *name, v, *hint)]);
         }
     }
     enter |= host.show([
-        Field::expr("frame_insert_x", "Position X", &mut m.x, "0 mm"),
-        Field::expr("frame_insert_y", "Position Y", &mut m.y, "0 mm"),
-        Field::expr("frame_insert_angle", "Angle", &mut m.angle, "0 deg"),
+        Field::expr("frame_insert_x", tr!("ui.frame_insert.position_x"), &mut m.x, "0 mm"),
+        Field::expr("frame_insert_y", tr!("ui.frame_insert.position_y"), &mut m.y, "0 mm"),
+        Field::expr("frame_insert_angle", tr!("ui.frame_insert.angle"), &mut m.angle, "0 deg"),
     ]);
-    enter |= host.show([Field::toggle("frame_insert_fixed", "Lock Curves", &mut m.fixed)]);
+    enter |= host.show([Field::toggle("frame_insert_fixed", tr!("ui.frame_insert.lock_curves"), &mut m.fixed)]);
     enter
 }
 
 /// Send the profile and its placement, exactly as a script would.
 pub fn commands(app: &SolveApp, m: &Insert, _: &[SelInput]) -> Result<Vec<(String, Value)>, String> {
     let kinds = frame::profile_kinds();
-    let k = kinds.get(m.kind).ok_or_else(|| "choose a profile".to_string())?;
+    let k = kinds.get(m.kind).ok_or_else(|| tr!("ui.frame_insert.choose_profile").to_string())?;
     let mut profile = json!({"kind": k.kind});
     if let Some(values) = m.dims.get(m.kind) {
         for (name, v) in k.required.iter().chain(k.optional).zip(values) {

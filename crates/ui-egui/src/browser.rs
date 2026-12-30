@@ -978,12 +978,14 @@ pub(crate) fn bodies_folder_shown(app: &SolveApp, component: u64, scope: &str) -
     let state = app.session.model.state();
     let names = (!path.is_empty()).then(|| solidcraft_engine::doc::WorldNames::new(doc, &state));
     let hidden: std::collections::HashSet<&str> = app.session.visibility.hidden_bodies.iter().map(String::as_str).collect();
-    folder_body_indices(app, component, scope).into_iter().filter_map(|i| state.bodies.get(i)).filter(|b| !app.session.body_removed_later(&b.name)).all(|b| {
-        match &names {
+    folder_body_indices(app, component, scope)
+        .into_iter()
+        .filter_map(|i| state.bodies.get(i))
+        .filter(|b| !app.session.body_removed_later(&b.name))
+        .all(|b| match &names {
             Some(names) => !hidden.contains(names.name(&b.name, component, &path).as_str()),
             None => !hidden.contains(b.name.as_str()),
-        }
-    })
+        })
 }
 
 /// Show every body in a Bodies folder, or hide them all when all of them show, as one undo step

@@ -1838,12 +1838,7 @@ impl crate::SolveApp {
         };
         let cards = if !self.embedded {
             if crate::toolbar::left_ribbon_active(self) {
-                let rail = crate::toolbar::left_rail_rect(
-                    self.ui.layout,
-                    render_domain,
-                    status_bar,
-                    crate::toolbar::tabs_only(self),
-                );
+                let rail = crate::toolbar::left_rail_rect(self.ui.layout, render_domain, status_bar, crate::toolbar::tabs_only(self));
                 self.shell.left_toolbar = Some(rail);
                 // The panel gap below adds the same separation as every other shell card, and
                 // panels start level with the rail's top (never snapping up to the title bar).
@@ -1921,9 +1916,9 @@ impl crate::SolveApp {
                         host.set_bottom_clear(nav_clear);
                     }
                     if let Some(width) = ui.ctx().data_mut(|d| d.remove_temp::<f32>(crate::timeline::inline_width_key())) {
-                        let info = InstanceId::new("history")
-                            .ok()
-                            .and_then(|id| integration.runtime().layout().layout().containing(&id).ok().map(|s| (s.id.clone(), s.location.zone(), s.size)));
+                        let info = InstanceId::new("history").ok().and_then(|id| {
+                            integration.runtime().layout().layout().containing(&id).ok().map(|s| (s.id.clone(), s.location.zone(), s.size))
+                        });
                         if let Some((section, zone, current)) = info
                             && zone == Zone::Bottom
                             && (width - current.width).abs() > 0.5

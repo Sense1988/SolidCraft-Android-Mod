@@ -312,9 +312,7 @@ mod tests {
         use serde_json::json;
         let mut session = solidcraft_engine_app::session();
         session.execute("solid.box", &json!({"length":40,"width":30,"height":20,"name":"Base"})).unwrap();
-        let pad = session
-            .execute("solid.extrude", &json!({"face":[5,5,20],"distance":10,"operation":"new","name":"Pad"}))
-            .unwrap()["feature"]
+        let pad = session.execute("solid.extrude", &json!({"face":[5,5,20],"distance":10,"operation":"new","name":"Pad"})).unwrap()["feature"]
             .as_u64()
             .unwrap();
         let solidcraft_engine::doc::FeatureKind::Extrude { sketch, .. } = session.doc.feature(pad).unwrap().kind else {

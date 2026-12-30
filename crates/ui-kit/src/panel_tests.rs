@@ -460,7 +460,19 @@ fn universal_drag_source_changes_only_label_ink_and_keeps_existing_fonts() {
                     ui,
                     egui::Id::unique(label),
                     rect,
-                    HostChrome { label, icon: None, icon_only: false, attention, selected, enabled, drag: true, title, grip_only: false, compact_title: false, rtl: false },
+                    HostChrome {
+                        label,
+                        icon: None,
+                        icon_only: false,
+                        attention,
+                        selected,
+                        enabled,
+                        drag: true,
+                        title,
+                        grip_only: false,
+                        compact_title: false,
+                        rtl: false,
+                    },
                     opacity,
                 );
                 assert_eq!(response.rect, rect);

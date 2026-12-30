@@ -484,10 +484,7 @@ impl Cache {
         let grouped = doc.browser_groups.iter().any(|g| g.component == component && g.folder == folder);
         // Bodies and sketches of every component are gathered into the design's own folders,
         // rather than repeated under each component or placement.
-        let aggregate = path.is_none()
-            && component == 0
-            && (folder == "bodies" || folder == "sketches")
-            && !crate::render_workspace::active(app);
+        let aggregate = path.is_none() && component == 0 && (folder == "bodies" || folder == "sketches") && !crate::render_workspace::active(app);
         let combined: Vec<usize>;
         let none = Vec::new();
         let indices: &[usize] = if aggregate {

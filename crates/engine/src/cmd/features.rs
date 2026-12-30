@@ -2,8 +2,8 @@
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_doc::frame_aluminum;
 use solidcraft_doc::construct::{DatumItem, GeoRef, ObjectAt};
+use solidcraft_doc::frame_aluminum;
 use solidcraft_doc::hole_clearance::clearance_size_name;
 pub use solidcraft_doc::hole_clearance::{clearance_diameter, clearance_sizes};
 use solidcraft_doc::{
@@ -2535,11 +2535,7 @@ fn aluminum_join_rename(s: &mut Session, p: &Value, cmd: &str, reply: &Value) ->
         let f = s.doc.feature(id)?;
         let FeatureKind::Extrude { sketch, operation: Operation::Join, targets, .. } = &f.kind else { return None };
         // The body the Join takes: its targets, or the one body it may change when it names none.
-        let candidates: Vec<String> = if targets.is_empty() {
-            f.participants.clone()
-        } else {
-            targets.iter().map(ToString::to_string).collect()
-        };
+        let candidates: Vec<String> = if targets.is_empty() { f.participants.clone() } else { targets.iter().map(ToString::to_string).collect() };
         let [target] = candidates.as_slice() else { return None };
         let target = target.clone();
         let (size, old_len) = aluminum_name_size(&target)?;
@@ -2581,14 +2577,8 @@ fn apply_body_appearance(s: &mut Session, reply: &Value, p: &Value) {
     let (Some(name), Some(color)) = (name, color) else { return };
     let opacity = v.get("opacity").and_then(Value::as_f64).unwrap_or(1.0);
     let pbr = v.get("pbr").and_then(|p| serde_json::from_value(p.clone()).ok());
-    let targets: Vec<String> = reply
-        .get("created_bodies")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_string)
-        .collect();
+    let targets: Vec<String> =
+        reply.get("created_bodies").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
     let targets: Vec<String> = {
         let st = s.model.state();
         targets.into_iter().filter(|n| st.body(n).is_some()).collect()

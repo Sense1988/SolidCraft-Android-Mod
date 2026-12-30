@@ -1697,7 +1697,18 @@ impl<'a> Window<'a> {
                     } else {
                         None
                     };
-                    page_list_sized(ui, selected, pages, state, rows, padding, if in_titlebar { None } else { header }, hooks, header.is_some(), forced_height);
+                    page_list_sized(
+                        ui,
+                        selected,
+                        pages,
+                        state,
+                        rows,
+                        padding,
+                        if in_titlebar { None } else { header },
+                        hooks,
+                        header.is_some(),
+                        forced_height,
+                    );
                 },
                 left,
             )
@@ -1894,9 +1905,7 @@ fn page_list_sized<S>(
         + sidebar_footer.map_or(0.0, |(height, _)| dimension(height));
     let natural_height = (dimension(ui.ctx().content_rect().height()) - t.form_header_height - t.form_footer_height - t.space_24 * 3.0)
         .clamp(0.0, (t.control_height * rows + header_band).max(list_needs));
-    let height = forced_height
-        .unwrap_or(natural_height)
-        .min(dimension(ui.ctx().content_rect().height()));
+    let height = forced_height.unwrap_or(natural_height).min(dimension(ui.ctx().content_rect().height()));
     let (body, _) = ui.allocate_exact_size(vec2(dimension(ui.available_width()), height), egui::Sense::hover());
     let width = if body.width() + 2.0 * super::NAV_BORDER < WINDOW_PAGES_NARROW_AT {
         WINDOW_PAGES_NARROW_WIDTH

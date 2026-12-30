@@ -36,8 +36,7 @@ pub enum Family {
 }
 
 impl Family {
-    pub const ALL: [Family; 7] =
-        [Family::Rsc, Family::Pfc, Family::Rsa, Family::Shs, Family::Rhs, Family::Chs, Family::Aluminum];
+    pub const ALL: [Family; 7] = [Family::Rsc, Family::Pfc, Family::Rsa, Family::Shs, Family::Rhs, Family::Chs, Family::Aluminum];
 
     /// The letters a size's name starts with.
     pub fn prefix(self) -> &'static str {

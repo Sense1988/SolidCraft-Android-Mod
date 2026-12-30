@@ -342,10 +342,7 @@ pub(super) fn layout(app: &mut SolveApp, ui: &mut egui::Ui) {
                         ui_kit::row(ui, tr!(app, "prefs.toolbar_position"), |ui| {
                             crate::policy::row(ui, locked, |ui| {
                                 let positions = [crate::prefs::ToolbarPosition::Top, crate::prefs::ToolbarPosition::Left];
-                                let mut selected = positions
-                                    .iter()
-                                    .position(|p| *p == app.preferences.toolbar_position)
-                                    .unwrap_or(0);
+                                let mut selected = positions.iter().position(|p| *p == app.preferences.toolbar_position).unwrap_or(0);
                                 if ui_kit::segmented(
                                     ui,
                                     &mut selected,
