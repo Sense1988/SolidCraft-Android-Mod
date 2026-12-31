@@ -573,7 +573,7 @@ fn a_note_field_is_as_wide_as_asked_and_scrolls_a_long_note() {
             let (mut frame, mut field) = (Rect::NOTHING, Rect::NOTHING);
             raw_frame(&ctx, RawInput { time: Some(time), events, ..Default::default() }, |ui| {
                 assert!(ui.available_width() > 2.0 * WIDTH, "there is room for a frame that is too wide");
-                let shown = egui::Frame::NONE.inner_margin(MARGIN).show(ui, |ui| note_field(ui, id, &mut value, "", WIDTH, HEIGHT).0.rect);
+                let shown = egui::Frame::NONE.inner_margin(MARGIN).show(ui, |ui| note_field(ui, id, &mut value, "", None, WIDTH, HEIGHT).0.rect);
                 (frame, field) = (shown.response.rect, shown.inner);
             });
             (frame, field)
@@ -695,6 +695,30 @@ fn text_overflow_scrolls_without_moving_the_form_or_losing_keyboard_focus() {
         }
         assert_eq!(value, original, "scrolling and caret motion do not edit the text");
     }
+}
+
+/// SolidCraft (Android port): settings pages wrap their text, and a phone leaves a dropdown a few
+/// letters of width.
+#[test]
+fn a_dropdown_in_a_narrow_wrapping_column_stays_one_line_high() {
+    registry::isolated(|| {
+        let ctx = context();
+        let options = [SearchOption { value: "wheel", label: "From the selection", handle: None }];
+        let mut heights = Vec::new();
+        for width in [300.0, 40.0] {
+            raw_frame(&ctx, egui::RawInput::default(), |ui| {
+                scope(ui, |ui| {
+                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+                    ui.set_width(width);
+                    let before = ui.cursor().top();
+                    dropdown(ui, &format!("plain{width}"), &mut 0, &["From the selection"]);
+                    searchable_dropdown(ui, &format!("search{width}"), "From the selection", &mut String::new(), &options, None, None);
+                    heights.push(ui.cursor().top() - before);
+                })
+            });
+        }
+        assert_eq!(heights[0], heights[1], "wide and narrow");
+    });
 }
 
 #[test]
